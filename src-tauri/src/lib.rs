@@ -1,3 +1,4 @@
+mod about;
 mod extensions;
 mod fs;
 mod git;
@@ -39,6 +40,7 @@ pub fn run() {
             extensions::extension_uninstall,
             extensions::extension_readme,
             themes::themes_list,
+            about::app_info,
             terminal::term_spawn,
             terminal::term_write,
             terminal::term_resize,

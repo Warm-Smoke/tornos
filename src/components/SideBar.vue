@@ -90,7 +90,7 @@ const current = computed(() => views[index.value]);
       <button class="bar-btn icon" :title="withKeys('Тема', 'theme.pick')" @click="ui.palette = 'themes'">
         <svg viewBox="0 0 16 16"><path d="M8 14A6 6 0 1 1 8 2c3.3 0 6 2.2 6 5 0 1.7-1.3 3-3 3H9.5a1.5 1.5 0 0 0-1 2.6c.6.6.2 1.4-.5 1.4ZM4.5 8.5h.01M6 5.5h.01M10 5.5h.01" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
-      <button class="bar-btn icon" :class="{ on: ui.panelOpen }" :title="withKeys('Термінал', 'view.terminal')" @click="ui.panelOpen = !ui.panelOpen">
+      <button class="bar-btn icon" :class="{ on: ui.panelOpen && ui.panelView === 'terminal' }" :title="withKeys('Термінал', 'view.terminal')" @click="ui.togglePanel('terminal')">
         <svg viewBox="0 0 16 16"><path d="M3 4.5l3.5 3.5L3 11.5M8 12h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
     </footer>

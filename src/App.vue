@@ -12,7 +12,9 @@ import { t } from "./i18n";
 import SideBar from "./components/SideBar.vue";
 import TabBar from "./components/TabBar.vue";
 import EditorPane from "./components/EditorPane.vue";
-import TerminalPanel from "./components/TerminalPanel.vue";
+import BottomPanel from "./components/BottomPanel.vue";
+import TitleBar from "./components/TitleBar.vue";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import CommandPalette from "./components/CommandPalette.vue";
 
 const ui = useUi();
@@ -110,6 +112,13 @@ function onKey(e: KeyboardEvent) {
   run(result.id);
 }
 
+// своя верхня панель або системна рамка (налаштування → Вигляд)
+watch(
+  () => settings.appearance.nativeTitlebar,
+  (native) => getCurrentWindow().setDecorations(native).catch(() => {}),
+  { immediate: true },
+);
+
 // мова сторінки — для перевірки правопису й екранних читалок
 watch(
   () => settings.language,
@@ -133,9 +142,11 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 </script>
 
 <template>
+  <div class="app">
+  <TitleBar />
   <div
     class="layout"
-    :class="{ resizing, 'resizing-x': resizing === 'x', 'resizing-y': resizing === 'y', 'no-sidebar': ui.sidebarHidden }"
+    :class="{ 'under-titlebar': !settings.appearance.nativeTitlebar, resizing, 'resizing-x': resizing === 'x', 'resizing-y': resizing === 'y', 'no-sidebar': ui.sidebarHidden }"
     :style="{ '--sidebar': `${ui.sidebarWidth}px` }"
   >
     <SideBar v-show="!ui.sidebarHidden" class="stagger" style="--i: 0" />
@@ -162,7 +173,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
           @pointerdown.prevent="dragPanel"
           @dblclick="ui.panelHeight = PANEL.default"
         />
-        <TerminalPanel
+        <BottomPanel
           v-show="ui.panelOpen"
           class="terminal"
           :style="{ height: `${ui.panelHeight}px` }"
@@ -171,15 +182,28 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
     </div>
     <CommandPalette v-if="ui.palette" :key="ui.palette" />
   </div>
+  </div>
 </template>
 
 <style scoped>
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
 .layout {
   display: grid;
+  flex: 1;
   grid-template-columns: var(--sidebar) 10px minmax(0, 1fr);
-  height: 100vh;
+  min-height: 0;
   padding: 10px;
   box-sizing: border-box;
+}
+
+/* під своєю верхньою панеллю відступ зверху не потрібен */
+.layout.under-titlebar {
+  padding-top: 0;
 }
 
 .layout.no-sidebar {

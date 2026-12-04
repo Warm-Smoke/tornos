@@ -16,6 +16,8 @@ export const DEFAULTS = {
     codeColors: "theme",
     /** світіння навколо плаваючих панелей */
     panelShadow: false,
+    /** системна рамка вікна замість своєї верхньої панелі */
+    nativeTitlebar: false,
     /** власні фони; null — як у теми */
     appBackground: null as string | null,
     sidebarBackground: null as string | null,

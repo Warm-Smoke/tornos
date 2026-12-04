@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 
 export type SidebarView = "files" | "search" | "git" | "extensions";
+export type PanelView = "terminal" | "problems";
 export type PaletteMode = "files" | "commands" | "line" | "themes";
 
 const STORAGE_KEY = "tornos.ui";
@@ -30,6 +31,8 @@ export const useUi = defineStore("ui", () => {
 
   const panelOpen = ref(saved.panelOpen === true);
   const panelHeight = ref(clamp(saved.panelHeight, PANEL.min, 2000, PANEL.default));
+  /** що показує нижня панель */
+  const panelView = ref<PanelView>(saved.panelView === "problems" ? "problems" : "terminal");
 
   const palette = ref<PaletteMode | null>(null);
   /** просимо панель пошуку взяти фокус (лічильник, щоб спрацьовувало щоразу) */
@@ -39,7 +42,7 @@ export const useUi = defineStore("ui", () => {
   /** тека з минулого запуску (для settings.restoreFolder) */
   const lastRoot = ref<string | null>(typeof saved.lastRoot === "string" ? saved.lastRoot : null);
 
-  watch([sidebarWidth, sidebarHidden, panelOpen, panelHeight, lastRoot], () => {
+  watch([sidebarWidth, sidebarHidden, panelOpen, panelHeight, lastRoot, panelView], () => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
@@ -49,6 +52,7 @@ export const useUi = defineStore("ui", () => {
           panelOpen: panelOpen.value,
           panelHeight: panelHeight.value,
           lastRoot: lastRoot.value,
+          panelView: panelView.value,
         }),
       );
     } catch {
@@ -72,9 +76,19 @@ export const useUi = defineStore("ui", () => {
     focusSearch,
     newTerminal,
     lastRoot,
+    panelView,
     openTerminal() {
+      panelView.value = "terminal";
       panelOpen.value = true;
       newTerminal.value++;
+    },
+    /** кнопка/клавіша для вкладки панелі: відкрити її, а якщо вона вже на екрані — сховати панель */
+    togglePanel(view: PanelView) {
+      if (panelOpen.value && panelView.value === view) panelOpen.value = false;
+      else {
+        panelView.value = view;
+        panelOpen.value = true;
+      }
     },
     showView,
   };

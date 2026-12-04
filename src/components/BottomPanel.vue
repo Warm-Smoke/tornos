@@ -13,6 +13,10 @@ import { settings } from "../settings";
 import { t as tr } from "../i18n";
 import { isAppShortcut } from "../editor/terminalKeys";
 import { writeText } from "../editor/clipboard";
+import { problemCounts } from "../editor/problems";
+import ProblemsPanel from "./ProblemsPanel.vue";
+
+// Нижня панель: вкладки «Проблеми» і «Термінал» (з кількома терміналами всередині).
 
 interface Term {
   key: number;
@@ -169,7 +173,8 @@ function close(key: number) {
   const rest = terms.value.filter((x) => x.key !== key);
   terms.value = rest;
   if (active.value === key) active.value = (rest[i] ?? rest[i - 1])?.key ?? null;
-  if (!rest.length) ui.panelOpen = false;
+  // закрили останній термінал — ховаємо панель, але лише якщо на ній саме термінал
+  if (!rest.length && ui.panelView === "terminal") ui.panelOpen = false;
 }
 
 function select(key: number) {
@@ -185,9 +190,9 @@ function select(key: number) {
 // «Новий термінал» (ui.newTerminal) теж відкриває панель: якщо вона була порожня,
 // перший термінал і є тим новим, другий не потрібен.
 watch(
-  [() => ui.panelOpen, () => ui.newTerminal],
-  ([open, wanted], [, wantedBefore] = [false, ui.newTerminal]) => {
-    if (!open) return;
+  [() => ui.panelOpen, () => ui.newTerminal, () => ui.panelView],
+  ([open, wanted, view], [, wantedBefore] = [false, ui.newTerminal, ui.panelView]) => {
+    if (!open || view !== "terminal") return;
     const askedForNew = wanted !== wantedBefore;
     if (!terms.value.length || askedForNew) create();
     else if (active.value != null) select(active.value);
@@ -222,7 +227,18 @@ onBeforeUnmount(() => terms.value.forEach((t) => close(t.key)));
 <template>
   <section class="panel floating">
     <header>
-      <div class="tabs">
+      <div class="views">
+        <button class="view" :class="{ on: ui.panelView === 'problems' }" @click="ui.panelView = 'problems'">
+          {{ tr("Проблеми") }}
+          <span v-if="problemCounts.error" class="badge err num">{{ problemCounts.error }}</span>
+          <span v-if="problemCounts.warning" class="badge warn num">{{ problemCounts.warning }}</span>
+        </button>
+        <button class="view" :class="{ on: ui.panelView === 'terminal' }" @click="ui.panelView = 'terminal'">
+          {{ tr("Термінал") }}
+        </button>
+      </div>
+      <span class="sep" />
+      <div v-show="ui.panelView === 'terminal'" class="tabs">
         <button
           v-for="t in terms"
           :key="t.key"
@@ -237,14 +253,18 @@ onBeforeUnmount(() => terms.value.forEach((t) => close(t.key)));
           <span class="x" :title="tr('Закрити')" @click.stop="close(t.key)">×</span>
         </button>
       </div>
-      <button class="btn ghost icon tiny" :title="tr('Новий термінал')" @click="create">
+      <span v-show="ui.panelView !== 'terminal'" class="grow" />
+      <button v-show="ui.panelView === 'terminal'" class="btn ghost icon tiny" :title="tr('Новий термінал')" @click="create">
         <svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
       </button>
       <button class="btn ghost icon tiny" :title="tr('Сховати')" @click="ui.panelOpen = false">
         <svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
     </header>
-    <div class="body" :style="{ background: xtermTheme.background }">
+    <div v-if="ui.panelView === 'problems'" class="body problems-body">
+      <ProblemsPanel />
+    </div>
+    <div v-show="ui.panelView === 'terminal'" class="body" :style="{ background: xtermTheme.background }">
       <div
         v-for="t in terms"
         v-show="t.key === active"
@@ -270,6 +290,70 @@ header {
   align-items: center;
   gap: 2px;
   padding: 6px 6px 4px 8px;
+}
+
+.views {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+}
+
+.view {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.75rem;
+  padding: 0 0.7rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--gray);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.view:hover {
+  color: var(--gray-light);
+}
+
+.view.on {
+  color: var(--gray-light);
+  box-shadow: inset 0 -2px 0 var(--gray-light);
+  border-radius: 0;
+}
+
+.badge {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  color: var(--color-bg-deep);
+  font-size: 0.65rem;
+  line-height: 16px;
+  text-align: center;
+  letter-spacing: 0;
+}
+
+.badge.err {
+  background: var(--error-text);
+}
+
+.badge.warn {
+  background: var(--git-modified);
+}
+
+.sep {
+  flex: 0 0 1px;
+  height: 1rem;
+  margin: 0 6px;
+  background: var(--glass-border);
+}
+
+.grow {
+  flex: 1;
 }
 
 .tabs {
@@ -359,6 +443,10 @@ header {
   margin: 0 6px 6px;
   border-radius: 10px;
   overflow: hidden;
+}
+
+.problems-body {
+  margin: 0 0 4px;
 }
 
 .xterm-host {

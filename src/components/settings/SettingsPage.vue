@@ -11,6 +11,7 @@ import SettingRow from "./SettingRow.vue";
 import ToggleSwitch from "./ToggleSwitch.vue";
 import SelectBox, { type SelectOption } from "../SelectBox.vue";
 import KeybindingsEditor from "./KeybindingsEditor.vue";
+import AboutSection from "./AboutSection.vue";
 
 const ws = useWorkspace();
 const themes = useThemes();
@@ -23,6 +24,7 @@ const sections: { id: SettingsSection; label: string; icon: string }[] = [
   { id: "editor", label: "Редактор", icon: "M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3l-2 10" },
   { id: "terminal", label: "Термінал", icon: "M3 4.5l3.5 3.5L3 11.5M8 12h5" },
   { id: "keys", label: "Гарячі клавіші", icon: "M2 4.5h12v7H2zM4.5 7h.01M7 7h.01M9.5 7h.01M5 9.5h6" },
+  { id: "about", label: "Про програму", icon: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13ZM8 7.5v4M8 5h.01" },
 ];
 
 const section = computed({
@@ -162,6 +164,15 @@ function moreThemes() {
         <pre class="sample" :style="{ background: themes.editorBackground }"><code><template v-for="(line, i) in SAMPLE" :key="i"><span v-for="([tok, text], j) in line" :key="j" :style="styleOf(tok)">{{ text }}</span>
 </template></code></pre>
 
+        <SettingRow
+          :label="t('Системна рамка вікна')"
+          :hint="t('Рамка й кнопки вікна від системи замість своєї верхньої панелі')"
+          :modified="isModified('appearance', 'nativeTitlebar')"
+          @reset="reset('appearance', 'nativeTitlebar')"
+        >
+          <ToggleSwitch v-model="settings.appearance.nativeTitlebar" />
+        </SettingRow>
+
         <SettingRow :label="t('Тінь панелей')" :hint="t('Світіння навколо плаваючих панелей')" :modified="isModified('appearance', 'panelShadow')" @reset="reset('appearance', 'panelShadow')">
           <ToggleSwitch v-model="settings.appearance.panelShadow" />
         </SettingRow>
@@ -272,6 +283,12 @@ function moreThemes() {
           {{ t("Наведи на рядок: «+» — додати комбінацію, «×» на клавіші — прибрати, «↺» — повернути як було. Акорди (Ctrl+K, потім Ctrl+T) теж можна: натисни дві комбінації поспіль.") }}
         </p>
         <KeybindingsEditor />
+      </section>
+
+      <!-- ───── Про програму ───── -->
+      <section v-else-if="section === 'about'">
+        <h3>{{ t("Про програму") }}</h3>
+        <AboutSection />
       </section>
     </div>
   </div>

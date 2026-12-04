@@ -12,6 +12,7 @@ import ExtensionPage from "./extensions/ExtensionPage.vue";
 import SettingsPage from "./settings/SettingsPage.vue";
 import DiffPane from "./DiffPane.vue";
 import { lspState, restartServer } from "../editor/lsp";
+import { problemCounts } from "../editor/problems";
 
 const ws = useWorkspace();
 const ui = useUi();
@@ -196,9 +197,18 @@ onBeforeUnmount(() => {
       </button>
       <button
         class="term-btn"
-        :class="{ on: ui.panelOpen }"
+        :class="{ on: ui.panelOpen && ui.panelView === 'problems' }"
+        :title="`${t('Проблеми')} (${keysFor('view.problems')[0] ?? ''})`"
+        @click="ui.togglePanel('problems')"
+      >
+        <span class="sev err" />{{ problemCounts.error }}
+        <span class="sev warn" />{{ problemCounts.warning }}
+      </button>
+      <button
+        class="term-btn"
+        :class="{ on: ui.panelOpen && ui.panelView === 'terminal' }"
         :title="`${t('Термінал')} (${keysFor('view.terminal')[0] ?? ''})`"
-        @click="ui.panelOpen = !ui.panelOpen"
+        @click="ui.togglePanel('terminal')"
       >
         <svg viewBox="0 0 16 16"><path d="M3 4.5l3.5 3.5L3 11.5M8 12h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         {{ t("Термінал") }}
@@ -331,6 +341,21 @@ kbd {
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
+}
+
+.sev {
+  width: 7px;
+  height: 7px;
+  margin-left: 0.15rem;
+  border-radius: 50%;
+}
+
+.sev.err {
+  background: var(--error-text);
+}
+
+.sev.warn {
+  background: var(--git-modified);
 }
 
 .term-btn svg {

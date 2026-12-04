@@ -44,7 +44,12 @@ const enc = new TextEncoder();
 
 const handlers: Record<string, (a: Args) => unknown> = {
   "plugin:dialog|open": () => ROOT,
-  "plugin:dialog|ask": () => true,
+  // ask()/confirm() у plugin-dialog 2.9 — це message з кнопками; повертає підпис натиснутої кнопки
+  "plugin:dialog|message": (a) => {
+    const b = a.buttons;
+    const ok = b && typeof b === "object" ? String((Object.values(b)[0] as string[])[0]) : "Yes";
+    return window.confirm(String(a.message)) ? ok : "Cancel";
+  },
   "plugin:opener|open_url": () => null,
   "plugin:opener|reveal_item_in_dir": () => null,
   read_dir: (a) => listDir(a.path),
@@ -114,6 +119,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
   term_resize: () => null,
   term_kill: () => null,
   term_cd: () => 0,
+  app_info: () => ({ os: "linux", arch: "x86_64", extensionsDir: "/home/demo/.local/share/org.warmsmoke.tornos/extensions", dataDir: "/home/demo/.local/share/org.warmsmoke.tornos", treeSitterAbi: 15 }),
 };
 
 (window as any).__TAURI_INTERNALS__ = {
@@ -126,6 +132,10 @@ const handlers: Record<string, (a: Args) => unknown> = {
     callbacks.delete(id);
   },
   async invoke(cmd: string, args: Args = {}) {
+    // вікно й події Tauri: у браузері нічого не робимо
+    if (cmd.startsWith("plugin:window|") || cmd.startsWith("plugin:event|")) return cmd.endsWith("is_maximized") ? false : null;
+    if (cmd === "plugin:app|version") return "0.1.0";
+    if (cmd === "plugin:app|tauri_version") return "2 (mock)";
     const h = handlers[cmd];
     if (!h) throw `mock: невідома команда ${cmd}`;
     // термінал-луна: що набрали, те й повертаємо

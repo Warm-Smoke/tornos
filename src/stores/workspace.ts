@@ -54,7 +54,7 @@ export interface SettingsTab {
   dirty: false;
 }
 
-export type SettingsSection = "general" | "appearance" | "editor" | "terminal" | "keys";
+export type SettingsSection = "general" | "appearance" | "editor" | "terminal" | "keys" | "about";
 
 export type Tab = FileTab | ExtensionTab | DiffTab | SettingsTab;
 
