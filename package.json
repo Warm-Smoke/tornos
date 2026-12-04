@@ -1,0 +1,31 @@
+{
+  "name": "tornos",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@fontsource-variable/ubuntu-sans": "^5.3.0",
+    "@tauri-apps/api": "^2",
+    "@tauri-apps/plugin-dialog": "~2.9.0",
+    "@tauri-apps/plugin-opener": "^2",
+    "@warmsmoke/floating-material": "git+https://dev-git.warmsmoke.org/Warm-Smoke/floating-material.git#v0.1.0",
+    "dompurify": "^3.5.1",
+    "marked": "^18.4.0",
+    "monaco-editor": "^0.58.0",
+    "pinia": "^4.1.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@vitejs/plugin-vue": "^6.0.7",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "vue-tsc": "^3.3.5"
+  }
+}

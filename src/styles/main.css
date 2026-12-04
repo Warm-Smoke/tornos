@@ -1,0 +1,7 @@
+@import '@fontsource-variable/ubuntu-sans';
+@import '@warmsmoke/floating-material';
+@import '@warmsmoke/floating-material/app.css';
+
+#app {
+  height: 100%;
+}
