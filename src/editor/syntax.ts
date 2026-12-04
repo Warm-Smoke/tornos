@@ -2,6 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { reactive } from "vue";
 import { monaco } from "./monaco";
+import { clearIconCache } from "./icons";
 
 export interface LanguageInfo {
   name: string;
@@ -49,6 +50,7 @@ export function applySyntaxInfo(info: SyntaxInfo) {
   syntaxState.languages = info.languages;
   syntaxState.errors = info.errors;
   registerMissingLanguages(info.languages);
+  clearIconCache();
   changed.fire();
 }
 

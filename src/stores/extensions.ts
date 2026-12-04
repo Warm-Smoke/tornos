@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { applySyntaxInfo, type SyntaxInfo } from "../editor/syntax";
+import { useThemes } from "./themes";
 
 export interface ExtensionInfo {
   id: string;
@@ -20,7 +21,7 @@ export interface ExtensionInfo {
 export const PROVIDES: Record<string, { label: string; supported: boolean }> = {
   languages: { label: "Мови", supported: true },
   grammars: { label: "Граматики", supported: true },
-  themes: { label: "Теми", supported: false },
+  themes: { label: "Теми", supported: true },
   "icon-themes": { label: "Іконки", supported: false },
   "language-servers": { label: "LSP", supported: false },
   snippets: { label: "Сніпети", supported: false },
@@ -88,7 +89,7 @@ export const useExtensions = defineStore("extensions", () => {
     error.value = null;
     try {
       applySyntaxInfo(await invoke<SyntaxInfo>(command, { id }));
-      await loadInstalled();
+      await Promise.all([loadInstalled(), useThemes().load()]);
     } catch (e) {
       error.value = String(e);
     } finally {

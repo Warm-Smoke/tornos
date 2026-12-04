@@ -49,3 +49,59 @@ pub async fn read_file(path: String) -> Result<String, String> {
 pub async fn write_file(path: String, contents: String) -> Result<(), String> {
     std::fs::write(&path, contents).map_err(|e| format!("{path}: {e}"))
 }
+
+/// Створює файл або папку `name` всередині `dir`. `name` може бути вкладеним шляхом
+/// ("src/utils/a.ts"): проміжні папки створяться. Повертає повний шлях.
+#[tauri::command]
+pub async fn create_entry(dir: String, name: String, is_dir: bool) -> Result<String, String> {
+    use std::path::Component;
+
+    let name = name.trim().trim_matches('/');
+    let rel = Path::new(name);
+    if name.is_empty() || !rel.components().all(|c| matches!(c, Component::Normal(_))) {
+        return Err(format!("invalid name: \"{name}\""));
+    }
+    let path = Path::new(&dir).join(rel);
+    if path.exists() {
+        return Err(format!("\"{name}\" already exists"));
+    }
+    let shown = path.to_string_lossy().into_owned();
+    if is_dir {
+        std::fs::create_dir_all(&path).map_err(|e| format!("{shown}: {e}"))?;
+    } else {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| format!("{shown}: {e}"))?;
+        }
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|e| format!("{shown}: {e}"))?;
+    }
+    Ok(shown)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn create_entry_rules() {
+        let root = std::env::temp_dir().join(format!("tornos-fs-test-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let dir = root.to_string_lossy().to_string();
+        let run = |name: &str, is_dir| tauri::async_runtime::block_on(create_entry(dir.clone(), name.into(), is_dir));
+
+        assert!(run("a/b/c.ts", false).unwrap().ends_with("a/b/c.ts"));
+        assert!(root.join("a/b/c.ts").is_file());
+        assert!(run("a/b/c.ts", false).is_err(), "існуючий файл не перезаписуємо");
+        assert!(run("new-dir", true).is_ok());
+        assert!(root.join("new-dir").is_dir());
+        for bad in ["", "../x", "a/../../x", "./x"] {
+            assert!(run(bad, false).is_err(), "{bad}");
+        }
+        // початковий «/» не робить шлях абсолютним: файл однаково всередині папки
+        assert!(run("/etc/x", false).unwrap().starts_with(&dir));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}

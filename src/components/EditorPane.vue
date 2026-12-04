@@ -1,10 +1,20 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { monaco } from "../editor/monaco";
 import { useWorkspace } from "../stores/workspace";
+import { useUi } from "../stores/ui";
+import { MONACO_THEME } from "../stores/themes";
+import { editorRef } from "../editor/instance";
+import { keysFor } from "../editor/keybindings";
+import { settings } from "../settings";
+import { t } from "../i18n";
 import ExtensionPage from "./extensions/ExtensionPage.vue";
+import SettingsPage from "./settings/SettingsPage.vue";
+import DiffPane from "./DiffPane.vue";
+import { lspState, restartServer } from "../editor/lsp";
 
 const ws = useWorkspace();
+const ui = useUi();
 const host = ref<HTMLElement>();
 const editor = shallowRef<monaco.editor.IStandaloneCodeEditor>();
 
@@ -12,45 +22,71 @@ const editor = shallowRef<monaco.editor.IStandaloneCodeEditor>();
 const viewStates = new Map<string, monaco.editor.ICodeEditorViewState | null>();
 const cursor = ref({ line: 1, col: 1 });
 
+const kitMono = () => getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim();
+
+/** Параметри Monaco з налаштувань (Monaco міряє шрифт сам, CSS-змінну не розуміє — беремо значення) */
+const editorOptions = computed<monaco.editor.IEditorOptions>(() => {
+  const e = settings.editor;
+  return {
+    fontFamily: e.fontFamily.trim() || kitMono(),
+    fontSize: e.fontSize,
+    lineHeight: e.lineHeight,
+    fontLigatures: e.ligatures,
+    minimap: { enabled: e.minimap },
+    wordWrap: e.wordWrap ? "on" : "off",
+    lineNumbers: e.lineNumbers,
+    renderWhitespace: e.renderWhitespace,
+    cursorStyle: e.cursorStyle,
+    cursorBlinking: e.cursorBlinking,
+    smoothScrolling: e.smoothScrolling,
+    cursorSmoothCaretAnimation: e.smoothScrolling ? "on" : "off",
+    stickyScroll: { enabled: e.stickyScroll },
+    bracketPairColorization: { enabled: e.bracketPairs },
+  };
+});
+
+// табуляція — властивість файлу (моделі), а не редактора
+function applyModelOptions() {
+  for (const m of monaco.editor.getModels()) {
+    m.updateOptions({ tabSize: settings.editor.tabSize, insertSpaces: settings.editor.insertSpaces });
+  }
+}
+
 onMounted(() => {
   const ed = monaco.editor.create(host.value!, {
     model: null,
-    theme: "warm-smoke",
+    theme: MONACO_THEME,
     // кольори дає tree-sitter через семантичні токени (src/editor/syntax.ts)
     "semanticHighlighting.enabled": true,
     automaticLayout: true,
-    // Monaco міряє шрифт сам, CSS-змінну він не розуміє: беремо значення токена --font-mono
-    fontFamily: getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim(),
-    fontSize: 14,
-    lineHeight: 22,
-    fontLigatures: true,
-    minimap: { enabled: false },
     padding: { top: 12, bottom: 12 },
-    smoothScrolling: true,
-    cursorSmoothCaretAnimation: "on",
-    cursorBlinking: "smooth",
     renderLineHighlight: "all",
     scrollBeyondLastLine: false,
-    stickyScroll: { enabled: true },
-    bracketPairColorization: { enabled: true },
+    detectIndentation: false,
     scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
+    ...editorOptions.value,
   });
 
-  ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => ws.save());
   ed.onDidChangeCursorPosition((e) => {
     cursor.value = { line: e.position.lineNumber, col: e.position.column };
   });
   editor.value = ed;
+  editorRef.value = ed;
   show(ws.activePath, null);
+  applyReveal();
 });
+
+watch(editorOptions, (o) => editor.value?.updateOptions(o));
+watch(() => [settings.editor.tabSize, settings.editor.insertSpaces], applyModelOptions);
+const onNewModel = monaco.editor.onDidCreateModel(() => applyModelOptions());
 
 function show(path: string | null, prev: string | null) {
   const ed = editor.value;
   if (!ed) return;
-  if (prev && ws.tabs.some((t) => t.path === prev)) viewStates.set(prev, ed.saveViewState());
+  if (prev && ws.tabs.some((x) => x.path === prev)) viewStates.set(prev, ed.saveViewState());
   else if (prev) viewStates.delete(prev);
 
-  const tab = ws.tabs.find((t) => t.path === path);
+  const tab = ws.tabs.find((x) => x.path === path);
   ed.setModel(tab?.kind === "file" ? tab.model : null);
   if (tab?.kind === "file") {
     const state = viewStates.get(tab.path);
@@ -61,27 +97,114 @@ function show(path: string | null, prev: string | null) {
 
 watch(() => ws.activePath, show);
 
-onBeforeUnmount(() => editor.value?.dispose());
+// стрибок до рядка після відкриття файлу з пошуку чи палітри
+function applyReveal() {
+  const r = ws.pendingReveal;
+  const ed = editor.value;
+  if (!r || !ed || r.path !== ws.activePath || ed.getModel()?.uri.path !== monaco.Uri.file(r.path).path) return;
+  ws.pendingReveal = null;
+  const end = r.col + (r.len ?? 0);
+  ed.setSelection(new monaco.Selection(r.line, r.col, r.line, end));
+  ed.revealRangeInCenterIfOutsideViewport(new monaco.Range(r.line, r.col, r.line, end));
+  ed.focus();
+}
+watch(() => [ws.activePath, ws.pendingReveal], applyReveal, { flush: "post" });
+
+// мовний сервер для мови поточного файлу
+const language = ref<string | null>(null);
+watch(
+  () => ws.activeTab,
+  (tab) => {
+    language.value = tab?.kind === "file" ? tab.model.getLanguageId() : null;
+  },
+  { immediate: true },
+);
+const lsp = computed(() => {
+  const lang = language.value;
+  if (!lang) return null;
+  const server = lspState.servers.find((s) => s.languages.includes(lang));
+  if (!server) return null;
+  if (!server.path) {
+    return { id: server.id, label: `${server.name}: ${t("не встановлено")}`, title: `${t("Встанови:")} ${server.install}`, cls: "off" };
+  }
+  const st = lspState.status[server.id];
+  const label = { starting: t("запускається…"), running: "●", stopped: t("зупинено") }[st?.status ?? "starting"];
+  return {
+    id: server.id,
+    label: `${server.name} ${label}`,
+    title: st?.message ?? (st?.status === "stopped" ? t("Клік — перезапустити") : server.path),
+    cls: st?.status ?? "starting",
+  };
+});
+
+// «Vue.js» замість «vue-js»: перша назва мови з реєстру Monaco
+const languageName = computed(() => {
+  const id = language.value;
+  if (!id) return "";
+  return monaco.languages.getLanguages().find((l) => l.id === id)?.aliases?.[0] ?? id;
+});
+
+// підказки на порожньому екрані — з поточних біндів
+const hints = computed(() => [
+  { keys: keysFor("go.file")[0], label: t("файл") },
+  { keys: keysFor("palette.commands")[0], label: t("команди") },
+  { keys: keysFor("view.terminal")[0], label: t("термінал") },
+]);
+
+onBeforeUnmount(() => {
+  onNewModel.dispose();
+  editorRef.value = null;
+  editor.value?.dispose();
+});
 </script>
 
 <template>
   <div class="pane">
-    <div ref="host" class="host" :class="{ hidden: !ws.activeTab, gone: ws.activeTab?.kind === 'extension' }" />
+    <div ref="host" class="host" :class="{ hidden: !ws.activeTab, gone: ws.activeTab && ws.activeTab.kind !== 'file' }" />
+    <DiffPane v-if="ws.activeTab?.kind === 'diff'" :key="ws.activeTab.path" :tab="ws.activeTab" />
     <ExtensionPage v-if="ws.activeTab?.kind === 'extension'" :key="ws.activeTab.id" :id="ws.activeTab.id" />
+    <SettingsPage v-if="ws.activeTab?.kind === 'settings'" />
     <div v-if="!ws.activeTab" class="placeholder">
       <h2>Warm Smoke Tornos</h2>
-      <p class="muted">Відкрий файл у дереві зліва</p>
+      <p class="muted">{{ t("Відкрий файл у дереві зліва або через Ctrl+P") }}</p>
       <p class="keys muted">
-        <span><kbd>Ctrl</kbd> <kbd>O</kbd> відкрити папку</span>
-        <span><kbd>Ctrl</kbd> <kbd>S</kbd> зберегти</span>
+        <span v-for="h in hints" :key="h.label">
+          <template v-if="h.keys">
+            <kbd v-for="k in h.keys.split(/\+(?!$)/)" :key="k">{{ k }}</kbd>
+          </template>
+          {{ h.label }}
+        </span>
       </p>
     </div>
     <footer class="status">
       <span v-if="ws.error" class="err" :title="ws.error" @click="ws.error = null">{{ ws.error }}</span>
-      <span v-else-if="ws.activeTab?.kind === 'extension'" class="muted">Розширення Zed · {{ ws.activeTab.id }}</span>
+      <span v-else-if="ws.activeTab?.kind === 'extension'" class="muted">{{ t("Розширення Zed") }} · {{ ws.activeTab.id }}</span>
+      <span v-else-if="ws.activeTab?.kind === 'settings'" class="muted">{{ t("Налаштування зберігаються одразу") }}</span>
+      <span v-else-if="ws.activeTab?.kind === 'diff'" class="muted path">
+        {{ ws.activeTab.staged ? t("HEAD → індекс") : t("індекс → робоча тека") }} · {{ ws.activeTab.rel }}
+      </span>
       <span v-else class="muted path">{{ ws.activeTab?.path ?? "" }}</span>
-      <span v-if="ws.activeTab?.kind === 'file'" class="muted num">
-        {{ ws.activeTab.model.getLanguageId() }} · {{ cursor.line }}:{{ cursor.col }}
+      <span class="grow" />
+      <button
+        v-if="lsp"
+        class="lsp"
+        :class="lsp.cls"
+        :title="lsp.title"
+        @click="lsp.cls === 'stopped' && restartServer(lsp.id)"
+      >
+        {{ lsp.label }}
+      </button>
+      <button
+        class="term-btn"
+        :class="{ on: ui.panelOpen }"
+        :title="`${t('Термінал')} (${keysFor('view.terminal')[0] ?? ''})`"
+        @click="ui.panelOpen = !ui.panelOpen"
+      >
+        <svg viewBox="0 0 16 16"><path d="M3 4.5l3.5 3.5L3 11.5M8 12h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        {{ t("Термінал") }}
+      </button>
+      <span v-if="ws.activeTab?.kind === 'file'" class="muted num pos">
+        {{ languageName }} · {{ cursor.line }}:{{ cursor.col }}
       </span>
     </footer>
   </div>
@@ -132,6 +255,7 @@ onBeforeUnmount(() => editor.value?.dispose());
 }
 
 kbd {
+  margin-right: 0.2rem;
   padding: 0.1rem 0.4rem;
   border: 1px solid var(--glass-border);
   border-radius: 6px;
@@ -143,9 +267,8 @@ kbd {
   display: flex;
   flex: 0 0 2rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0 1rem;
+  gap: 0.8rem;
+  padding: 0 0.4rem 0 1rem;
   border-top: 1px solid var(--glass-border);
   font-size: 0.8rem;
 }
@@ -156,8 +279,77 @@ kbd {
   text-overflow: ellipsis;
 }
 
+.status > .grow {
+  flex: 1;
+}
+
+.pos {
+  flex: 0 0 auto;
+  padding-right: 0.6rem;
+}
+
+.lsp {
+  flex: 0 0 auto;
+  padding: 0 0.4rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--gray);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: default;
+}
+
+.lsp.running {
+  color: var(--git-added);
+}
+
+.lsp.stopped {
+  color: var(--error-text);
+  cursor: pointer;
+}
+
+.lsp.stopped:hover {
+  background: var(--hover);
+}
+
+/* кнопка термінала в правому нижньому куті */
+.term-btn {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.6rem;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--gray);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.term-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.term-btn:hover {
+  background: var(--hover);
+  color: var(--gray-light);
+}
+
+.term-btn.on {
+  background: var(--thumb);
+  color: var(--gray-light);
+}
+
 .err {
-  color: #ff8a7a;
+  color: var(--error-text);
   cursor: pointer;
 }
 </style>

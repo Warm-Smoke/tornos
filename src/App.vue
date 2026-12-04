@@ -1,62 +1,40 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useUi, SIDEBAR, PANEL } from "./stores/ui";
+import { useThemes } from "./stores/themes";
 import { useWorkspace } from "./stores/workspace";
+import { initLsp, setLspRoot } from "./editor/lsp";
+import { useGit } from "./stores/git";
+import { useCommands } from "./editor/commands";
+import { match, recordingKeys } from "./editor/keybindings";
+import { settings } from "./settings";
+import { t } from "./i18n";
 import SideBar from "./components/SideBar.vue";
 import TabBar from "./components/TabBar.vue";
 import EditorPane from "./components/EditorPane.vue";
+import TerminalPanel from "./components/TerminalPanel.vue";
+import CommandPalette from "./components/CommandPalette.vue";
 
+const ui = useUi();
 const ws = useWorkspace();
+const themes = useThemes();
+useGit(); // стежить за статусом з самого старту, щоб дерево одразу мало кольори
+// тека з минулого разу — ще до того, як змонтується термінал: він стартує вже в ній
+if (settings.restoreFolder && ui.lastRoot && !ws.root) ws.root = ui.lastRoot;
+const commands = useCommands();
+const run = (id: string) => commands.find((c) => c.id === id)?.run();
 
-// ───── ширина лівої панелі: тягнути за край, подвійний клік — скинути, Ctrl+B — сховати ─────
-const DEFAULT_WIDTH = 280;
-const MIN_WIDTH = 200;
-const MAX_WIDTH = 720;
-const STORAGE_KEY = "tornos.sidebar";
+// ───── перетягування меж: бічна панель (по X) і термінал (по Y) ─────
+const resizing = ref<"x" | "y" | null>(null);
 
-function loadSidebar() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-    return {
-      width: Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Number(saved.width) || DEFAULT_WIDTH)),
-      hidden: saved.hidden === true,
-    };
-  } catch {
-    return { width: DEFAULT_WIDTH, hidden: false };
-  }
-}
-
-const saved = loadSidebar();
-const sidebarWidth = ref(saved.width);
-const sidebarHidden = ref(saved.hidden);
-const resizing = ref(false);
-
-watch([sidebarWidth, sidebarHidden], () => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ width: sidebarWidth.value, hidden: sidebarHidden.value }));
-  } catch {
-    // без localStorage просто не запам'ятовуємо
-  }
-});
-
-function startResize(e: PointerEvent) {
+function drag(e: PointerEvent, axis: "x" | "y", onMove: (delta: number) => void) {
   const handle = e.currentTarget as HTMLElement;
   handle.setPointerCapture(e.pointerId);
-  resizing.value = true;
-  const startX = e.clientX;
-  const startWidth = sidebarHidden.value ? 0 : sidebarWidth.value;
-
-  const move = (ev: PointerEvent) => {
-    const w = startWidth + ev.clientX - startX;
-    // протягнули сильно вліво — ховаємо, як у VSCode
-    if (w < MIN_WIDTH - 80) {
-      sidebarHidden.value = true;
-      return;
-    }
-    sidebarHidden.value = false;
-    sidebarWidth.value = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, w), window.innerWidth - 320);
-  };
+  resizing.value = axis;
+  const start = axis === "x" ? e.clientX : e.clientY;
+  const move = (ev: PointerEvent) => onMove((axis === "x" ? ev.clientX : ev.clientY) - start);
   const up = () => {
-    resizing.value = false;
+    resizing.value = null;
     handle.removeEventListener("pointermove", move);
     handle.removeEventListener("pointerup", up);
     handle.removeEventListener("pointercancel", up);
@@ -66,53 +44,132 @@ function startResize(e: PointerEvent) {
   handle.addEventListener("pointercancel", up);
 }
 
+function dragSidebar(e: PointerEvent) {
+  const startWidth = ui.sidebarHidden ? 0 : ui.sidebarWidth;
+  drag(e, "x", (d) => {
+    const w = startWidth + d;
+    // протягнули сильно вліво — ховаємо, як у VSCode
+    if (w < SIDEBAR.min - 80) {
+      ui.sidebarHidden = true;
+      return;
+    }
+    ui.sidebarHidden = false;
+    ui.sidebarWidth = Math.min(SIDEBAR.max, Math.max(SIDEBAR.min, w), window.innerWidth - 320);
+  });
+}
+
+function dragPanel(e: PointerEvent) {
+  const startHeight = ui.panelHeight;
+  drag(e, "y", (d) => {
+    const h = startHeight - d;
+    if (h < PANEL.min - 60) {
+      ui.panelOpen = false;
+      return;
+    }
+    ui.panelOpen = true;
+    ui.panelHeight = Math.min(Math.max(PANEL.min, h), window.innerHeight - 200);
+  });
+}
+
 function resetSidebar() {
-  sidebarWidth.value = DEFAULT_WIDTH;
-  sidebarHidden.value = false;
+  ui.sidebarWidth = SIDEBAR.default;
+  ui.sidebarHidden = false;
 }
 
-// ───── гарячі клавіші поза редактором (у самому Monaco Ctrl+S ловить EditorPane) ─────
+// термінал створюємо при першому відкритті й далі тримаємо живим (v-show)
+const terminalEverOpened = ref(ui.panelOpen);
+watch(
+  () => ui.panelOpen,
+  (open) => open && (terminalEverOpened.value = true),
+);
+
+// ───── гарячі клавіші ─────
+// Ловимо на window у фазі захоплення: раніше за Monaco і xterm. Таблиця — editor/keybindings.ts.
+let chord: string | null = null;
+let chordTimer: number | undefined;
+
 function onKey(e: KeyboardEvent) {
-  if (!(e.ctrlKey || e.metaKey)) return;
-  const key = e.key.toLowerCase();
-  if (key === "o") {
-    e.preventDefault();
-    ws.openFolder();
-  } else if (key === "s") {
-    e.preventDefault();
-    ws.save();
-  } else if (key === "w" && ws.activePath) {
-    e.preventDefault();
-    ws.closeTab(ws.activePath);
-  } else if (key === "b") {
-    e.preventDefault();
-    sidebarHidden.value = !sidebarHidden.value;
+  if (recordingKeys.value) return; // у налаштуваннях записують нову комбінацію
+  const inTerminal = (e.target as HTMLElement | null)?.closest?.(".xterm") != null;
+  const { result, combo } = match(e, chord, inTerminal);
+
+  if (result.kind === "none") {
+    // перша частина акорду була, а друга не підійшла — акорд скасовано
+    if (chord && combo) chord = null;
+    return;
   }
+  e.preventDefault();
+  e.stopPropagation();
+  clearTimeout(chordTimer);
+  if (result.kind === "chord") {
+    chord = combo;
+    chordTimer = window.setTimeout(() => (chord = null), 1500);
+    return;
+  }
+  chord = null;
+  run(result.id);
 }
 
-onMounted(() => window.addEventListener("keydown", onKey));
-onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+// мова сторінки — для перевірки правопису й екранних читалок
+watch(
+  () => settings.language,
+  (lang) => (document.documentElement.lang = lang),
+  { immediate: true },
+);
+
+// пам'ятаємо теку для наступного запуску
+watch(
+  () => ws.root,
+  (root) => root && (ui.lastRoot = root),
+);
+
+onMounted(async () => {
+  window.addEventListener("keydown", onKey, true);
+  themes.load();
+  await initLsp((path, at) => ws.openFile(path, at));
+  watch(() => ws.root, setLspRoot, { immediate: true });
+});
+onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
 </script>
 
 <template>
   <div
     class="layout"
-    :class="{ resizing, 'no-sidebar': sidebarHidden }"
-    :style="{ '--sidebar': `${sidebarWidth}px` }"
+    :class="{ resizing, 'resizing-x': resizing === 'x', 'resizing-y': resizing === 'y', 'no-sidebar': ui.sidebarHidden }"
+    :style="{ '--sidebar': `${ui.sidebarWidth}px` }"
   >
-    <SideBar v-show="!sidebarHidden" class="stagger" style="--i: 0" />
+    <SideBar v-show="!ui.sidebarHidden" class="stagger" style="--i: 0" />
     <div
-      class="splitter"
+      class="splitter x"
       role="separator"
       aria-orientation="vertical"
-      title="Тягни, щоб змінити ширину · подвійний клік — скинути · Ctrl+B — сховати"
-      @pointerdown.prevent="startResize"
+      :title="t('Тягни, щоб змінити ширину · подвійний клік — скинути · Ctrl+B — сховати')"
+      @pointerdown.prevent="dragSidebar"
       @dblclick="resetSidebar"
     />
-    <main class="editor floating stagger" style="--i: 1">
-      <TabBar />
-      <EditorPane />
-    </main>
+    <div class="main">
+      <main class="editor floating stagger" style="--i: 1">
+        <TabBar />
+        <EditorPane />
+      </main>
+      <template v-if="terminalEverOpened">
+        <div
+          v-show="ui.panelOpen"
+          class="splitter y"
+          role="separator"
+          aria-orientation="horizontal"
+          :title="t('Тягни, щоб змінити висоту')"
+          @pointerdown.prevent="dragPanel"
+          @dblclick="ui.panelHeight = PANEL.default"
+        />
+        <TerminalPanel
+          v-show="ui.panelOpen"
+          class="terminal"
+          :style="{ height: `${ui.panelHeight}px` }"
+        />
+      </template>
+    </div>
+    <CommandPalette v-if="ui.palette" :key="ui.palette" />
   </div>
 </template>
 
@@ -129,21 +186,67 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   grid-template-columns: 0 10px minmax(0, 1fr);
 }
 
-/* поки тягнемо: курсор скрізь «↔», а Monaco й інші не перехоплюють мишу */
-.layout.resizing {
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* фони панелей можна задати окремо в налаштуваннях (--sidebar-bg, --editor-bg) */
+.layout > :deep(.sidebar) {
+  background-color: var(--sidebar-bg, var(--color-bg-nav));
+}
+
+.editor,
+.terminal {
+  background-color: var(--editor-bg, var(--color-bg-nav));
+}
+
+.editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.terminal {
+  flex: 0 0 auto;
+}
+
+/* поки тягнемо: курсор скрізь «↔/↕», а Monaco, xterm та інші не перехоплюють мишу */
+.layout.resizing-x {
   cursor: col-resize;
 }
 
-.layout.resizing > :not(.splitter) {
+.layout.resizing-y {
+  cursor: row-resize;
+}
+
+.layout.resizing :deep(*:not(.splitter)) {
   pointer-events: none;
   user-select: none;
 }
 
-/* ручка в проміжку між панелями: тонка смужка, видно при наведенні */
+.layout.resizing :deep(.splitter) {
+  pointer-events: auto;
+}
+
+/* ручки в проміжках між панелями: тонка смужка, видно при наведенні */
 .splitter {
   position: relative;
-  cursor: col-resize;
   touch-action: none;
+}
+
+.splitter.x {
+  cursor: col-resize;
+}
+
+.splitter.y {
+  flex: 0 0 10px;
+  cursor: row-resize;
 }
 
 .splitter::after {
@@ -151,15 +254,24 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 4px;
-  height: 48px;
   border-radius: var(--radius-pill);
   background: var(--float-border);
   opacity: 0;
   transform: translate(-50%, -50%);
   transition:
     opacity 0.15s ease,
+    width 0.2s var(--ease),
     height 0.2s var(--ease);
+}
+
+.splitter.x::after {
+  width: 4px;
+  height: 48px;
+}
+
+.splitter.y::after {
+  width: 48px;
+  height: 4px;
 }
 
 .splitter:hover::after,
@@ -167,16 +279,13 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
   opacity: 1;
 }
 
-.resizing .splitter::after {
+.resizing-x .splitter.x::after {
   height: 96px;
   background: var(--gray);
 }
 
-.editor {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
+.resizing-y .splitter.y::after {
+  width: 96px;
+  background: var(--gray);
 }
 </style>

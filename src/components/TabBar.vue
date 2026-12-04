@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUpdate, ref, watch } from "vue";
 import { useWorkspace } from "../stores/workspace";
+import { t as tr } from "../i18n";
 
 const ws = useWorkspace();
 
@@ -38,13 +39,15 @@ function onMiddle(e: MouseEvent, path: string) {
       class="tab"
       role="tab"
       :aria-selected="t.path === ws.activePath"
-      :title="t.path"
+      :title="t.kind === 'settings' ? tr('Налаштування') : t.path"
       @click="ws.activePath = t.path"
       @auxclick="onMiddle($event, t.path)"
     >
+      <svg v-if="t.kind === 'settings'" class="kind" viewBox="0 0 16 16"><path d="M6.7 1.8h2.6l.4 1.7 1.3.7 1.6-.6 1.3 2.2-1.3 1.2v1.4l1.3 1.2-1.3 2.2-1.6-.6-1.3.7-.4 1.7H6.7l-.4-1.7-1.3-.7-1.6.6-1.3-2.2 1.3-1.2V7l-1.3-1.2L3.4 3.6l1.6.6 1.3-.7Z M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
+      <svg v-if="t.kind === 'diff'" class="kind" viewBox="0 0 16 16"><path d="M5 2.5v6M2 5.5h6M2.5 12h5.5M10.5 3.5h3v10h-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
       <svg v-if="t.kind === 'extension'" class="kind" viewBox="0 0 16 16"><path d="M6 2.5h4v2a1.25 1.25 0 1 0 2.5 0v-2H14V7h-2a1.25 1.25 0 1 0 0 2.5h2V14H9.5v-2a1.25 1.25 0 1 0-2.5 0v2H2.5V9.5h2a1.25 1.25 0 1 0 0-2.5h-2V2.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
-      <span class="name">{{ t.name }}</span>
-      <button class="close" :class="{ dirty: t.dirty }" title="Закрити" @click.stop="ws.closeTab(t.path)">
+      <span class="name">{{ t.kind === "settings" ? tr("Налаштування") : t.name }}</span>
+      <button class="close" :class="{ dirty: t.dirty }" :title="tr('Закрити')" @click.stop="ws.closeTab(t.path)">
         <span class="dot" />
         <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
       </button>

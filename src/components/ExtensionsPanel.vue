@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { t } from "../i18n";
 import { FILTERS, useExtensions } from "../stores/extensions";
 import { syntaxState } from "../editor/syntax";
 import ExtensionItem from "./extensions/ExtensionItem.vue";
@@ -32,7 +33,7 @@ onMounted(() => {
 <template>
   <div class="ext">
     <div class="top">
-      <input v-model="store.query" class="input" placeholder="Пошук у каталозі Zed" spellcheck="false" />
+      <input v-model="store.query" class="input" :placeholder="t('Пошук у каталозі Zed')" spellcheck="false" />
       <div class="filters">
         <button
           v-for="f in FILTERS"
@@ -41,7 +42,7 @@ onMounted(() => {
           :class="{ active: store.provides === f.id }"
           @click="store.provides = f.id"
         >
-          {{ f.label }}
+          {{ t(f.label) }}
         </button>
       </div>
     </div>
@@ -53,7 +54,7 @@ onMounted(() => {
       <section v-if="store.installedMatching.length">
         <button class="section" @click="showInstalled = !showInstalled">
           <svg :class="{ open: showInstalled }" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          Встановлені <span class="muted num">{{ store.installedMatching.length }}</span>
+          {{ t("Встановлені") }} <span class="muted num">{{ store.installedMatching.length }}</span>
         </button>
         <ul v-show="showInstalled">
           <ExtensionItem v-for="e in store.installedMatching" :key="e.id" :ext="store.find(e.id) ?? e" />
@@ -62,16 +63,16 @@ onMounted(() => {
 
       <section>
         <div class="section static">
-          Каталог
+          {{ t("Каталог") }}
           <span class="muted num">{{ store.loading ? "…" : store.catalog.length }}</span>
         </div>
         <ul>
           <ExtensionItem v-for="e in catalog" :key="e.id" :ext="e" />
         </ul>
         <button v-if="store.catalog.length > shown" class="btn ghost more" @click="shown += PAGE">
-          Показати ще {{ Math.min(PAGE, store.catalog.length - shown) }}
+          {{ t("Показати ще {n}", { n: Math.min(PAGE, store.catalog.length - shown) }) }}
         </button>
-        <p v-if="!store.loading && !store.catalog.length && !store.error" class="muted hint">Нічого не знайдено</p>
+        <p v-if="!store.loading && !store.catalog.length && !store.error" class="muted hint">{{ t("Нічого не знайдено") }}</p>
       </section>
     </div>
   </div>
@@ -162,7 +163,7 @@ ul {
 
 .err {
   margin: 0.4rem 0.4rem;
-  color: #ff8a7a;
+  color: var(--error-text);
   font-size: 0.8rem;
   word-break: break-word;
 }

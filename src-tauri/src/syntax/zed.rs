@@ -44,10 +44,10 @@ pub fn load_extension(store: &mut WasmStore, dir: &Path) -> Result<Vec<LanguageD
         let Some(grammar) = config.grammar.clone() else { continue };
 
         let wasm = fs::read(dir.join("grammars").join(format!("{grammar}.wasm")))
-            .map_err(|e| format!("{}: граматика {grammar}.wasm: {e}", manifest.id))?;
+            .map_err(|e| format!("{}: grammar {grammar}.wasm: {e}", manifest.id))?;
         let language = store
             .load_language(&grammar, &wasm)
-            .map_err(|e| format!("{}: граматика {grammar}: {}", manifest.id, e.message))?;
+            .map_err(|e| format!("{}: grammar {grammar}: {}", manifest.id, e.message))?;
 
         let read = |f: &str| fs::read_to_string(lang_dir.join(f)).unwrap_or_default();
         let mut aliases = vec![grammar.as_str()];

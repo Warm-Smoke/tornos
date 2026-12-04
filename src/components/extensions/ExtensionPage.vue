@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { locale, t } from "../../i18n";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { formatCount, PROVIDES, readme, useExtensions } from "../../stores/extensions";
 import { renderReadme } from "../../editor/markdown";
@@ -15,7 +16,7 @@ const busy = computed(() => store.busy === props.id);
 const unsupported = computed(() => ext.value?.provides.filter((p) => !PROVIDES[p]?.supported) ?? []);
 const authors = computed(() => ext.value?.authors.map((a) => a.replace(/\s*<[^>]*>/, "")).join(", "));
 const published = computed(() =>
-  ext.value?.publishedAt ? new Date(ext.value.publishedAt).toLocaleDateString("uk-UA") : null,
+  ext.value?.publishedAt ? new Date(ext.value.publishedAt).toLocaleDateString(locale()) : null,
 );
 
 const readmeHtml = ref<string | null>(null);
@@ -53,7 +54,7 @@ function onReadmeClick(e: MouseEvent) {
 
 <template>
   <div class="page">
-    <div v-if="!ext" class="missing muted">Розширення «{{ id }}» не знайдено</div>
+    <div v-if="!ext" class="missing muted">{{ t("Розширення «{id}» не знайдено", { id }) }}</div>
 
     <template v-else>
       <header class="hero">
@@ -71,32 +72,31 @@ function onReadmeClick(e: MouseEvent) {
           <div class="actions">
             <template v-if="isInstalled">
               <button class="btn" :disabled="store.busy !== null" @click="store.install(ext.id)">
-                {{ busy ? "Зачекай…" : "Перевстановити" }}
+                {{ busy ? t("Зачекай…") : t("Перевстановити") }}
               </button>
-              <button class="btn danger" :disabled="store.busy !== null" @click="store.uninstall(ext.id)">Видалити</button>
+              <button class="btn danger" :disabled="store.busy !== null" @click="store.uninstall(ext.id)">{{ t("Видалити") }}</button>
             </template>
             <button v-else class="btn" :disabled="store.busy !== null" @click="store.install(ext.id)">
-              {{ busy ? "Встановлюю…" : "Встановити" }}
+              {{ busy ? t("Встановлюю…") : t("Встановити") }}
             </button>
-            <button v-if="ext.repository" class="btn ghost" @click="openUrl(ext.repository)">Репозиторій ↗</button>
+            <button v-if="ext.repository" class="btn ghost" @click="openUrl(ext.repository)">{{ t("Репозиторій") }} ↗</button>
           </div>
           <p v-if="store.error && !store.busy" class="err selectable">{{ store.error }}</p>
         </div>
       </header>
 
       <section class="glass box">
-        <h3>Що всередині</h3>
+        <h3>{{ t("Що всередині") }}</h3>
         <ProvidesChips :provides="ext.provides" large />
         <p v-if="unsupported.length" class="muted note">
-          Tornos поки бере з розширень тільки мови й граматики (підсвітку). Решта —
-          {{ unsupported.map((p) => PROVIDES[p]?.label ?? p).join(", ").toLowerCase() }} — з'явиться пізніше.
+          {{ t("Tornos поки бере з розширень мови, граматики й теми. Решта — {rest} — з'явиться пізніше.", { rest: unsupported.map((p) => t(PROVIDES[p]?.label ?? p)).join(", ").toLowerCase() }) }}
         </p>
       </section>
 
       <article class="readme selectable" @click="onReadmeClick">
-        <p v-if="readmeState === 'loading'" class="muted">Завантажую README…</p>
-        <p v-else-if="readmeState === 'none'" class="muted">README немає.</p>
-        <p v-else-if="readmeState === 'error'" class="muted">Не вдалося завантажити README.</p>
+        <p v-if="readmeState === 'loading'" class="muted">{{ t("Завантажую README…") }}</p>
+        <p v-else-if="readmeState === 'none'" class="muted">{{ t("README немає.") }}</p>
+        <p v-else-if="readmeState === 'error'" class="muted">{{ t("Не вдалося завантажити README.") }}</p>
         <div v-else v-html="readmeHtml" />
       </article>
     </template>
@@ -155,7 +155,7 @@ h1 {
 
 .err {
   margin: 0;
-  color: #ff8a7a;
+  color: var(--error-text);
   font-size: 0.85rem;
 }
 
@@ -211,7 +211,7 @@ h3 {
 }
 
 .readme :deep(a) {
-  color: #a9c4d6;
+  color: var(--link);
 }
 
 .readme :deep(img) {

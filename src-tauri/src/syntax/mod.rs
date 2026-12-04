@@ -3,7 +3,7 @@
 mod builtin;
 mod highlight;
 mod language;
-mod tokens;
+pub(crate) mod tokens;
 pub mod zed;
 
 use language::LanguageDef;

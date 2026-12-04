@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { t } from "../../i18n";
 import { formatCount, useExtensions, type ExtensionInfo } from "../../stores/extensions";
 import { useWorkspace } from "../../stores/workspace";
 import ExtensionAvatar from "./ExtensionAvatar.vue";
@@ -31,7 +32,7 @@ const isOpen = computed(() => ws.activePath === `ext:${props.ext.id}`);
           :disabled="store.busy !== null"
           @click.stop="store.install(ext.id)"
         >
-          {{ store.busy === ext.id ? "…" : "Встановити" }}
+          {{ store.busy === ext.id ? "…" : t("Встановити") }}
         </button>
       </div>
     </div>

@@ -44,7 +44,7 @@ pub struct ExtensionInfo {
 
 fn check_id(id: &str) -> Result<(), String> {
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return Err(format!("дивний id розширення: «{id}»"));
+        return Err(format!("invalid extension id: \"{id}\""));
     }
     Ok(())
 }
@@ -92,10 +92,10 @@ pub fn install(root: &Path, id: &str) -> Result<PathBuf, String> {
 
     // tar сам відкидає шляхи з «..» та абсолютні шляхи
     let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive.as_slice()));
-    tar.unpack(&staging).map_err(|e| format!("{id}: розпакування: {e}"))?;
+    tar.unpack(&staging).map_err(|e| format!("{id}: unpacking failed: {e}"))?;
     if !staging.join("extension.toml").is_file() {
         let _ = fs::remove_dir_all(&staging);
-        return Err(format!("{id}: в архіві немає extension.toml"));
+        return Err(format!("{id}: archive has no extension.toml"));
     }
 
     let _ = fs::remove_dir_all(&target);
@@ -107,7 +107,7 @@ pub fn uninstall(root: &Path, id: &str) -> Result<(), String> {
     check_id(id)?;
     let dir = root.join(id);
     if !dir.is_dir() {
-        return Err(format!("{id}: не встановлено"));
+        return Err(format!("{id}: not installed"));
     }
     fs::remove_dir_all(dir).map_err(|e| format!("{id}: {e}"))
 }

@@ -40,7 +40,7 @@ impl LanguageDef {
             }
             Query::new(&language, src)
                 .map(Some)
-                .map_err(|e| format!("{name} {kind}.scm, рядок {}: {}", e.row + 1, e.message))
+                .map_err(|e| format!("{name} {kind}.scm, line {}: {}", e.row + 1, e.message))
         };
         let highlights = query("highlights", highlights)?;
         let injections = query("injections", injections)?;

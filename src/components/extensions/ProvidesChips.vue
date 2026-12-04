@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { PROVIDES } from "../../stores/extensions";
+import { t } from "../../i18n";
 
 // Що є в розширенні. Те, чого Tornos ще не вміє, — притушене.
 defineProps<{ provides: string[]; large?: boolean }>();
@@ -14,9 +15,9 @@ const info = (p: string) => PROVIDES[p] ?? { label: p, supported: false };
       :key="p"
       class="chip"
       :class="{ off: !info(p).supported }"
-      :title="info(p).supported ? 'Tornos це вже вміє' : 'Tornos цього ще не вміє'"
+      :title="info(p).supported ? t('Tornos це вже вміє') : t('Tornos цього ще не вміє')"
     >
-      {{ info(p).label }}
+      {{ t(info(p).label) }}
     </span>
   </span>
 </template>
