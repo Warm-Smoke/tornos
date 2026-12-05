@@ -5,6 +5,7 @@ mod fs;
 mod git;
 mod lsp;
 mod node;
+mod process;
 mod search;
 mod syntax;
 mod terminal;

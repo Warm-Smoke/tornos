@@ -3,10 +3,10 @@
 
 use serde::Serialize;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::Output;
 
 fn git(root: &str, args: &[&str]) -> Result<Output, String> {
-    Command::new("git")
+    crate::process::command("git")
         .arg("-C")
         .arg(root)
         .args(args)

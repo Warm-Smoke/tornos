@@ -15,7 +15,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::ipc::Channel;
@@ -390,7 +390,7 @@ pub async fn lsp_start(
         .map_err(|e| e.to_string())??
     };
 
-    let mut child = Command::new(&launch.program)
+    let mut child = crate::process::command(&launch.program)
         .args(&launch.args)
         .envs(launch.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&root)

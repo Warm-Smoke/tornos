@@ -11,7 +11,6 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 
 const VERSION: &str = "v26.14.0";
@@ -130,7 +129,7 @@ impl NodeRuntime {
     pub fn npm_install(&self, prefix: &Path, package: &str, version: &str) -> Result<(), String> {
         check_package(package)?;
         fs::create_dir_all(prefix).map_err(|e| e.to_string())?;
-        let out = Command::new(&self.npm.0)
+        let out = crate::process::command(&self.npm.0)
             .args(&self.npm.1)
             .args(["install", "--save-exact", "--no-audit", "--no-fund", "--fetch-retry-mintimeout", "2000"])
             .args(["--fetch-retry-maxtimeout", "5000", "--fetch-timeout", "5000", "--prefix"])

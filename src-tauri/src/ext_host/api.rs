@@ -407,7 +407,7 @@ impl process::Host for State {
         if !self.may_exec(&command) {
             return Err(format!("{} is not allowed to run \"{}\"", self.extension, command.command));
         }
-        let out = std::process::Command::new(&command.command)
+        let out = crate::process::command(&command.command)
             .args(&command.args)
             .envs(command.env.iter().map(|(k, v)| (k, v)))
             .output()
