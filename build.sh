@@ -123,7 +123,7 @@ for f in "${BUILT[@]}"; do
   printf '   %s  %s\n' "$(du -h "$f" | cut -f1)" "$f"
 done
 if [[ "$PLATFORM" != windows ]]; then
-  warn "pacman package: src-tauri/target/release/bundle/pacman (makepkg -sif)."
+  warn "Linux packages (deb, rpm, AppImage, pacman): src-tauri/target/release/bundle/"
 fi
 if [[ "$PLATFORM" != linux ]]; then
   warn "The Windows version needs WebView2 (Windows 10/11 already has it)."

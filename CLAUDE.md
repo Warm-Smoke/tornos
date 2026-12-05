@@ -11,7 +11,7 @@ pnpm dev                    # frontend only → http://localhost:1420/dev/mock.h
 cd src-tauri && cargo test --lib                    # Rust tests
 TORNOS_TEST_EXT=<folder with unpacked Zed extensions> cargo test --lib -- --ignored   # tests that need network/extensions
 pnpm build                  # vue-tsc + vite
-./build.sh [linux|windows|all]   # release into release/: Linux (binary + pacman) and Windows .exe (cross-compiled via cargo-xwin)
+./build.sh [linux|windows|all]   # release: Linux binary → release/, Linux packages (deb, rpm, AppImage, pacman) → src-tauri/target/release/bundle/, Windows .exe (cross-compiled via cargo-xwin) → release/
 ```
 
 Building needs `cmake` (wasmtime-c-api, pulled in by tree-sitter's `wasm` feature).

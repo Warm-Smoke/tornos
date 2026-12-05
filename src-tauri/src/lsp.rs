@@ -96,7 +96,7 @@ pub const SERVERS: &[ServerDef] = &[
         command: "clangd",
         args: &[],
         languages: &["c", "cpp"],
-        install: "pacman -S clang",
+        install: "install clangd (usually part of the clang package)",
         npm: None,
     },
 ];
