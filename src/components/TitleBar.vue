@@ -7,7 +7,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useWorkspace } from "../stores/workspace";
 import { useUi } from "../stores/ui";
 import { keysFor } from "../editor/keybindings";
-import { settings } from "../settings";
 import { t } from "../i18n";
 
 const ws = useWorkspace();
@@ -72,43 +71,41 @@ onBeforeUnmount(() => unlisten?.());
 </script>
 
 <template>
-  <template v-if="!settings.appearance.nativeTitlebar">
-    <header class="titlebar" @mousedown="onDown">
-      <div class="brand">
-        <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
-          <!-- верстат (tornos) + тепла цятка диму -->
-          <rect x="3" y="15" width="18" height="4" rx="1.5" fill="currentColor" opacity="0.35" />
-          <path d="M6 15V9.5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          <circle cx="12" cy="11" r="2" fill="currentColor" />
-          <path d="M14.5 4c.8-.9 2.2-1 3-.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.55" />
-        </svg>
-        <span class="name">Tornos</span>
-      </div>
-
-      <button class="center" :title="t('Перейти: До файлу')" @click="ui.palette = 'files'">
-        <svg viewBox="0 0 16 16"><path d="M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM10.3 10.3l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-        <span class="title">{{ title }}</span>
-        <kbd v-if="quickOpenKeys">{{ quickOpenKeys }}</kbd>
-      </button>
-
-      <div class="controls">
-        <button class="ctl" :title="t('Згорнути')" @click="win.minimize()">
-          <svg viewBox="0 0 16 16"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-        </button>
-        <button class="ctl" :title="maximized ? t('Відновити') : t('Розгорнути')" @click="win.toggleMaximize()">
-          <svg v-if="!maximized" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
-          <svg v-else viewBox="0 0 16 16"><path d="M5.5 5.5V4.5a1.5 1.5 0 0 1 1.5-1.5h4.5A1.5 1.5 0 0 1 13 4.5V9a1.5 1.5 0 0 1-1.5 1.5h-1" fill="none" stroke="currentColor" stroke-width="1.3" /><rect x="3" y="5.5" width="7.5" height="7.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
-        </button>
-        <button class="ctl close" :title="t('Закрити')" @click="win.close()">
-          <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-        </button>
-      </div>
-    </header>
-
-    <div v-if="!maximized" class="edges" aria-hidden="true">
-      <div v-for="e in EDGES" :key="e.cls" class="edge" :class="e.cls" @mousedown="resize($event, e.dir)" />
+  <header class="titlebar" @mousedown="onDown">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <!-- верстат (tornos) + тепла цятка диму -->
+        <rect x="3" y="15" width="18" height="4" rx="1.5" fill="currentColor" opacity="0.35" />
+        <path d="M6 15V9.5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        <circle cx="12" cy="11" r="2" fill="currentColor" />
+        <path d="M14.5 4c.8-.9 2.2-1 3-.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.55" />
+      </svg>
+      <span class="name">Tornos</span>
     </div>
-  </template>
+
+    <button class="center" :title="t('Перейти: До файлу')" @click="ui.palette = 'files'">
+      <svg viewBox="0 0 16 16"><path d="M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM10.3 10.3l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+      <span class="title">{{ title }}</span>
+      <kbd v-if="quickOpenKeys">{{ quickOpenKeys }}</kbd>
+    </button>
+
+    <div class="controls">
+      <button class="ctl" :title="t('Згорнути')" @click="win.minimize()">
+        <svg viewBox="0 0 16 16"><path d="M3.5 8h9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+      </button>
+      <button class="ctl" :title="maximized ? t('Відновити') : t('Розгорнути')" @click="win.toggleMaximize()">
+        <svg v-if="!maximized" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
+        <svg v-else viewBox="0 0 16 16"><path d="M5.5 5.5V4.5a1.5 1.5 0 0 1 1.5-1.5h4.5A1.5 1.5 0 0 1 13 4.5V9a1.5 1.5 0 0 1-1.5 1.5h-1" fill="none" stroke="currentColor" stroke-width="1.3" /><rect x="3" y="5.5" width="7.5" height="7.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3" /></svg>
+      </button>
+      <button class="ctl close" :title="t('Закрити')" @click="win.close()">
+        <svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <div v-if="!maximized" class="edges" aria-hidden="true">
+    <div v-for="e in EDGES" :key="e.cls" class="edge" :class="e.cls" @mousedown="resize($event, e.dir)" />
+  </div>
 </template>
 
 <style scoped>

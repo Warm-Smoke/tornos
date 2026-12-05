@@ -180,9 +180,15 @@ impl ExtensionImports for State {
     }
 
     fn make_file_executable(&mut self, filepath: String) -> Result<(), String> {
-        use std::os::unix::fs::PermissionsExt;
         let path = self.in_work(&filepath)?;
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).map_err(|e| format!("{}: {e}", path.display()))
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).map_err(|e| format!("{}: {e}", path.display()))
+        }
+        // на Windows «виконуваність» — це розширення файлу
+        #[cfg(not(unix))]
+        path.is_file().then_some(()).ok_or_else(|| format!("{}: not found", path.display()))
     }
 
     fn set_language_server_installation_status(&mut self, server: String, status: LanguageServerInstallationStatus) {
@@ -272,7 +278,8 @@ impl platform::Host for State {
             "x86" => platform::Architecture::X86,
             _ => platform::Architecture::X8664,
         };
-        (platform::Os::Linux, arch)
+        let os = if cfg!(windows) { platform::Os::Windows } else if cfg!(target_os = "macos") { platform::Os::Mac } else { platform::Os::Linux };
+        (os, arch)
     }
 }
 

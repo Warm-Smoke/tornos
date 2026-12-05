@@ -11,6 +11,7 @@ pnpm dev                    # лише фронтенд → http://localhost:142
 cd src-tauri && cargo test --lib                    # тести Rust
 TORNOS_TEST_EXT=<тека з розпакованими розширеннями Zed> cargo test --lib -- --ignored   # тести з мережею/розширеннями
 pnpm build                  # vue-tsc + vite
+./build.sh [linux|windows|all]   # реліз у release/: Linux (бінарник + pacman) і Windows .exe (крос через cargo-xwin)
 ```
 
 Для збірки потрібен `cmake` (wasmtime-c-api, через tree-sitter з фічею `wasm`).
@@ -41,9 +42,10 @@ pnpm build                  # vue-tsc + vite
 - `stores/` — Pinia: `workspace` (тека, вкладки: file / extension / diff), `ui` (бічна панель, термінал, палітра; зберігається в localStorage), `git`, `themes`, `extensions`.
 - `editor/` — `monaco.ts` (воркери, тема warm-smoke), `syntax.ts` (провайдер семантичних токенів), `lsp.ts` (клієнт `monaco.lsp` + наш транспорт), `commands.ts` (усі команди палітри), `icons.ts` (Material Icon Theme), `fuzzy.ts`, `middleClick.ts`.
 - `components/` — `App.vue` збирає все й ловить гарячі клавіші (window, фаза захоплення).
-- Кольори: токени кіта + власні `--git-*`, `--error-text`, `--match`, `--link` у `styles/main.css`. Теми Zed перевизначають їх у `stores/themes.ts` (`KIT_VARS`). Фони панелей окремо: `--sidebar-bg`, `--editor-bg` (з налаштувань). Тінь панелей — `--float-glow` (за замовчуванням вимкнена). Не хардкодити кольори в компонентах.
+- Кольори: токени кіта + власні `--git-*`, `--error-text`, `--match`, `--link` у `styles/main.css`. Теми Zed перевизначають їх у `stores/themes.ts` (`KIT_VARS`). Фони панелей окремо: `--sidebar-bg`, `--editor-bg` (з налаштувань). Світіння панелей `--float-glow` завжди вимкнене (`stores/themes.ts`). Не хардкодити кольори в компонентах.
 
 ### Підводні камені
+- **Windows**: код має компілюватись і під Windows (`cargo xwin check --target x86_64-pc-windows-msvc --lib`). Unix-речі — під `#[cfg(unix)]` (PTY: `shell_is_idle`, `chmod` у ext_host).
 - **Повідомлення помилок у Rust — англійською** (без локалізації). Українською лише коментарі.
 - **WebKitGTK малює рідні елементи темою GTK**, а меню `<select>` не стилізується взагалі. Тому `color-scheme` на `:root`, а замість `<select>` — `components/SelectBox.vue`.
 - **Vue LSP** = сервер Vue з розширення + vtsls з плагіном `@vue/typescript-plugin`. `.vue` відкривається в обох (у vtsls з languageId `vue.js` — мови беруться з `vtsls.tsserver.globalPlugins[].languages` від розширень). Сервер Vue шле `tsserver/request` → `TauriTransport` пересилає у vtsls як `typescript.tsserverRequest` і відповідає `tsserver/response`.

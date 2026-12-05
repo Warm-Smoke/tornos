@@ -114,12 +114,19 @@ pub fn term_kill(terminals: State<'_, Terminals>, id: u32) {
 }
 
 /// Шел вільний, тобто зараз не запущено vim, cargo run тощо: на передньому плані сам шел.
+#[cfg(unix)]
 fn shell_is_idle(s: &Session) -> bool {
     match (s.master.process_group_leader(), s.child.process_id()) {
         (Some(fg), Some(pid)) => fg as u32 == pid,
         // не вдалося дізнатися — краще нічого не вводити
         _ => false,
     }
+}
+
+/// На Windows (ConPTY) групи процесів не дізнатись — нічого не вводимо, термінал і так стартує в теці проєкту
+#[cfg(not(unix))]
+fn shell_is_idle(_s: &Session) -> bool {
+    false
 }
 
 /// `cd` для шелу в одинарних лапках: ' усередині → '\''

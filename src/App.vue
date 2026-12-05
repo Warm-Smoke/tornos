@@ -14,7 +14,6 @@ import TabBar from "./components/TabBar.vue";
 import EditorPane from "./components/EditorPane.vue";
 import BottomPanel from "./components/BottomPanel.vue";
 import TitleBar from "./components/TitleBar.vue";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import CommandPalette from "./components/CommandPalette.vue";
 
 const ui = useUi();
@@ -112,13 +111,6 @@ function onKey(e: KeyboardEvent) {
   run(result.id);
 }
 
-// своя верхня панель або системна рамка (налаштування → Вигляд)
-watch(
-  () => settings.appearance.nativeTitlebar,
-  (native) => getCurrentWindow().setDecorations(native).catch(() => {}),
-  { immediate: true },
-);
-
 // мова сторінки — для перевірки правопису й екранних читалок
 watch(
   () => settings.language,
@@ -145,8 +137,8 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   <div class="app">
   <TitleBar />
   <div
-    class="layout"
-    :class="{ 'under-titlebar': !settings.appearance.nativeTitlebar, resizing, 'resizing-x': resizing === 'x', 'resizing-y': resizing === 'y', 'no-sidebar': ui.sidebarHidden }"
+    class="layout under-titlebar"
+    :class="{ resizing, 'resizing-x': resizing === 'x', 'resizing-y': resizing === 'y', 'no-sidebar': ui.sidebarHidden }"
     :style="{ '--sidebar': `${ui.sidebarWidth}px` }"
   >
     <SideBar v-show="!ui.sidebarHidden" class="stagger" style="--i: 0" />

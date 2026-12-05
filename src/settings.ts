@@ -14,10 +14,6 @@ export const DEFAULTS = {
     theme: "warm-smoke",
     /** кольори коду: "theme" — як у теми, або id схеми з editor/codeSchemes.ts */
     codeColors: "theme",
-    /** світіння навколо плаваючих панелей */
-    panelShadow: false,
-    /** системна рамка вікна замість своєї верхньої панелі */
-    nativeTitlebar: false,
     /** власні фони; null — як у теми */
     appBackground: null as string | null,
     sidebarBackground: null as string | null,

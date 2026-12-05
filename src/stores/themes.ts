@@ -152,8 +152,8 @@ function applyCss(t: Theme) {
   }
 
   const a = settings.appearance;
-  if (!a.panelShadow) style.setProperty("--float-glow", "none");
-  else if (t.colors["border"]) style.setProperty("--float-glow", `0 0 1rem ${t.colors["border"]}`);
+  // панелі без світіння: редактор має бути охайним
+  style.setProperty("--float-glow", "none");
   if (a.appBackground) style.setProperty("--color-bg-deep", a.appBackground);
   if (a.sidebarBackground) style.setProperty("--sidebar-bg", a.sidebarBackground);
   if (a.editorBackground) style.setProperty("--editor-bg", a.editorBackground);

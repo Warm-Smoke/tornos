@@ -1,32 +1,34 @@
 # Warm Smoke Tornos
 
-Власне IDE: як VS Code, але трохи інакше. Tornos (τόρνος) — грецькою «верстат».
+A code editor of our own: like VS Code, but a bit different. Tornos (τόρνος) is Greek for "lathe".
 
-Tauri 2 (Rust) + Vue 3 + Monaco, стиль — Warm Smoke Floating Material.
+Tauri 2 (Rust) + Vue 3 + Monaco, styled with Warm Smoke Floating Material.
 
-## Що вміє
+## Features
 
-- **Редактор** Monaco з підсвіткою tree-sitter (Rust, TS/TSX/JS, CSS, HTML, JSON, TOML, Markdown, Python, Shell + мови з розширень Zed)
-- **Розширення Zed**: каталог, встановлення, мови, граматики й теми
-- **Файли**: дерево з іконками й кольорами git, створення файлів і тек, `Ctrl+P`, пошук по проєкту (ядро ripgrep)
-- **Git**: зміни, індекс, коміт, pull/push, diff
-- **Термінал** (справжній PTY) і панель **«Проблеми»** (помилки й попередження)
-- **LSP**: rust-analyzer, TypeScript, Pyright, bash, taplo, gopls, clangd — якщо встановлені
-- **Налаштування**: мова (українська/English), тема, кольори коду (VS Code Dark+, Monokai…), фони панелей, редактор, термінал, гарячі клавіші
-- Своя верхня панель вікна, палітра команд `Ctrl+Shift+P`
+- **Editor**: Monaco with tree-sitter highlighting (Rust, TS/TSX/JS, CSS, HTML, JSON, TOML, Markdown, Python, Shell + languages from Zed extensions)
+- **Zed extensions**: catalog, install, languages, grammars, themes and language servers (`extension.wasm` runs on wasmtime)
+- **Files**: tree with icons and git colors, creating files and folders, `Ctrl+P`, project-wide search (ripgrep core)
+- **Git**: changes, staging, commit, pull/push, diff
+- **Terminal** (a real PTY) and a **Problems** panel (errors and warnings)
+- **LSP**: rust-analyzer, TypeScript (vtsls), Pyright, bash, taplo, gopls, clangd and servers from extensions (e.g. Vue). npm-based servers install themselves
+- **Settings**: language (Ukrainian/English), theme, code colors (VS Code Dark+, Monokai…), panel backgrounds, editor, terminal, keybindings
+- Custom title bar, command palette `Ctrl+Shift+P`
 
-## Збірка
+## Building
 
-Потрібні Rust, pnpm, `cmake` (для wasmtime) і залежності Tauri для Linux.
+You need Rust, pnpm, `cmake` (for wasmtime) and the Tauri dependencies for Linux.
 
 ```bash
 pnpm install
-pnpm tauri dev      # запуск
-pnpm tauri build    # пакети в src-tauri/target/release/bundle
+pnpm tauri dev      # run
+./build.sh          # release for Linux and/or Windows (.exe) → release/
 ```
 
-Лише інтерфейс у браузері, з фейковим бекендом: `pnpm dev` → http://localhost:1420/dev/mock.html
+Without an argument `./build.sh` asks which platform to build; `./build.sh linux`, `windows` or `all` skips the question. The Windows build is a cross-compile via `cargo-xwin` (needs `clang`, `lld`, `llvm`).
 
-Тести Rust: `cd src-tauri && cargo test --lib`
+UI only, in a browser with a fake backend: `pnpm dev` → http://localhost:1420/dev/mock.html
 
-Як усе влаштовано — у [CLAUDE.md](CLAUDE.md). Що змінилось — у [CHANGELOG.md](CHANGELOG.md).
+Rust tests: `cd src-tauri && cargo test --lib`
+
+How it all works is in [CLAUDE.md](CLAUDE.md). What changed is in [CHANGELOG.md](CHANGELOG.md).

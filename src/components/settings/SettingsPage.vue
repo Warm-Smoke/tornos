@@ -165,19 +165,6 @@ function moreThemes() {
 </template></code></pre>
 
         <SettingRow
-          :label="t('Системна рамка вікна')"
-          :hint="t('Рамка й кнопки вікна від системи замість своєї верхньої панелі')"
-          :modified="isModified('appearance', 'nativeTitlebar')"
-          @reset="reset('appearance', 'nativeTitlebar')"
-        >
-          <ToggleSwitch v-model="settings.appearance.nativeTitlebar" />
-        </SettingRow>
-
-        <SettingRow :label="t('Тінь панелей')" :hint="t('Світіння навколо плаваючих панелей')" :modified="isModified('appearance', 'panelShadow')" @reset="reset('appearance', 'panelShadow')">
-          <ToggleSwitch v-model="settings.appearance.panelShadow" />
-        </SettingRow>
-
-        <SettingRow
           v-for="b in backgrounds"
           :key="b.key"
           :label="b.label"

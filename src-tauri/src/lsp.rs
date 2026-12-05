@@ -105,10 +105,13 @@ pub const SERVERS: &[ServerDef] = &[
 pub(crate) fn which(cmd: &str) -> Option<String> {
     let path = std::env::var_os("PATH")?;
     // cargo і rustup кладуть бінарники в ~/.cargo/bin, а програма з меню може не мати його в PATH
-    let extra = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo/bin"));
+    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
+    let extra = home.map(|h| std::path::Path::new(&h).join(".cargo").join("bin"));
+    // на Windows програми з розширеннями: rust-analyzer.exe, npm.cmd
+    let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat", ""] } else { &[""] };
     std::env::split_paths(&path)
         .chain(extra)
-        .map(|dir| dir.join(cmd))
+        .flat_map(|dir| exts.iter().map(move |e| dir.join(format!("{cmd}{e}"))))
         .find(|p| p.is_file())
         .map(|p| p.to_string_lossy().into_owned())
 }
@@ -153,7 +156,11 @@ fn list_servers(host: &ExtensionHost, servers_dir: &Path) -> Vec<ServerInfo> {
             language_ids: HashMap::new(),
             install: s.install.into(),
             path: which(s.command)
-                .or_else(|| s.npm.and_then(|(_, bin)| installed_npm_bin(servers_dir, s.id, bin)))
+                .or_else(|| {
+                    s.npm
+                        .and_then(|(package, bin)| node::bin_script(&servers_dir.join(s.id), package, bin))
+                        .map(|p| p.to_string_lossy().into_owned())
+                })
                 .or_else(|| s.npm.map(|_| "npm".into())),
             extension: None,
             extra_languages: if s.id == "vtsls" { ts_plugin_languages(&host.additional_for("vtsls", "").1) } else { vec![] },
@@ -191,10 +198,6 @@ fn ts_plugin_languages(configs: &[Value]) -> Vec<String> {
     out
 }
 
-fn installed_npm_bin(servers: &Path, id: &str, bin: &str) -> Option<String> {
-    let p = servers.join(id).join("node_modules/.bin").join(bin);
-    p.exists().then(|| p.to_string_lossy().into_owned())
-}
 
 /// Що запускати і з якими налаштуваннями
 struct Launch {
@@ -235,13 +238,13 @@ fn resolve(server: &str, root: &str, host: &ExtensionHost, node: &Node, dirs: &P
             (None, Some((package, bin))) => {
                 let runtime = node.runtime()?;
                 let prefix = dirs.join(def.id);
-                if runtime.bin_command(&prefix, bin).is_none() {
+                if runtime.bin_command(&prefix, package, bin).is_none() {
                     status("downloading");
                     let version = node::npm_latest_version(package)?;
                     runtime.npm_install(&prefix, package, &version)?;
                 }
                 runtime
-                    .bin_command(&prefix, bin)
+                    .bin_command(&prefix, package, bin)
                     .ok_or_else(|| format!("{package} has no \"{bin}\" after install"))?
             }
             (None, None) => return Err(format!("{} not found. Install it: {}", def.command, def.install)),

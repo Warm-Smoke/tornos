@@ -15,10 +15,12 @@ use std::process::Command;
 use std::sync::Mutex;
 
 const VERSION: &str = "v26.14.0";
-/// SHA256SUMS з nodejs.org/dist/<VERSION>/
+/// SHA256SUMS з nodejs.org/dist/<VERSION>/: архів → сума
 const SHA256: &[(&str, &str)] = &[
-    ("x64", "a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"),
-    ("arm64", "206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7"),
+    ("linux-x64.tar.gz", "a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"),
+    ("linux-arm64.tar.gz", "206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7"),
+    ("win-x64.zip", "3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"),
+    ("win-arm64.zip", "0ac064b041fe012ca8f95ee97f021f1d9538bb01b891d069a26a1874d1a17c20"),
 ];
 const MAX_DOWNLOAD: u64 = 200 * 1024 * 1024;
 
@@ -60,18 +62,24 @@ impl Node {
             "aarch64" => "arm64",
             a => return Err(format!("no Node.js build for {a}")),
         };
-        let name = format!("node-{VERSION}-linux-{arch}");
+        // Linux: bin/node + lib/node_modules/npm; Windows: node.exe + node_modules/npm поруч
+        let (os, ext, node, npm_cli) = if cfg!(windows) {
+            ("win", "zip", "node.exe", "node_modules/npm/bin/npm-cli.js")
+        } else {
+            ("linux", "tar.gz", "bin/node", "lib/node_modules/npm/bin/npm-cli.js")
+        };
+        let name = format!("node-{VERSION}-{os}-{arch}");
         let home = self.dir.join(&name);
         let runtime = NodeRuntime {
-            node: home.join("bin/node"),
-            npm: (home.join("bin/node"), vec![home.join("lib/node_modules/npm/bin/npm-cli.js").to_string_lossy().into()]),
+            node: home.join(node),
+            npm: (home.join(node), vec![home.join(npm_cli).to_string_lossy().into()]),
         };
         if runtime.node.is_file() {
             return Ok(runtime);
         }
 
         eprintln!("[node] downloading {name}");
-        let url = format!("https://nodejs.org/dist/{VERSION}/{name}.tar.gz");
+        let url = format!("https://nodejs.org/dist/{VERSION}/{name}.{ext}");
         let mut bytes = Vec::new();
         ureq::get(&url)
             .call()
@@ -81,7 +89,8 @@ impl Node {
             .take(MAX_DOWNLOAD)
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
-        let want = SHA256.iter().find(|(a, _)| *a == arch).map(|(_, h)| *h).unwrap_or_default();
+        let key = format!("{os}-{arch}.{ext}");
+        let want = SHA256.iter().find(|(a, _)| *a == key).map(|(_, h)| *h).unwrap_or_default();
         let got = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect::<String>();
         if got != want {
             return Err(format!("Node.js download is corrupted (sha256 {got})"));
@@ -91,9 +100,15 @@ impl Node {
         fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
         let tmp = self.dir.join(format!(".{name}.partial"));
         let _ = fs::remove_dir_all(&tmp);
-        tar::Archive::new(flate2::read::GzDecoder::new(bytes.as_slice()))
-            .unpack(&tmp)
-            .map_err(|e| format!("unpack Node.js: {e}"))?;
+        if ext == "zip" {
+            zip::ZipArchive::new(std::io::Cursor::new(bytes))
+                .and_then(|mut z| z.extract(&tmp))
+                .map_err(|e| format!("unpack Node.js: {e}"))?;
+        } else {
+            tar::Archive::new(flate2::read::GzDecoder::new(bytes.as_slice()))
+                .unpack(&tmp)
+                .map_err(|e| format!("unpack Node.js: {e}"))?;
+        }
         let _ = fs::remove_dir_all(&home);
         fs::rename(tmp.join(&name), &home).map_err(|e| e.to_string())?;
         let _ = fs::remove_dir_all(&tmp);
@@ -133,11 +148,26 @@ impl NodeRuntime {
         }
     }
 
-    /// Як запустити bin пакета з `<prefix>/node_modules/.bin/<bin>`: node + шлях до скрипта
-    pub fn bin_command(&self, prefix: &Path, bin: &str) -> Option<(PathBuf, Vec<String>)> {
-        let script = fs::canonicalize(prefix.join("node_modules/.bin").join(bin)).ok()?;
+    /// Як запустити bin пакета: node + скрипт з поля `bin` у його package.json.
+    /// (Не через `node_modules/.bin`: там симлінки на Linux і шими .cmd на Windows.)
+    pub fn bin_command(&self, prefix: &Path, package: &str, bin: &str) -> Option<(PathBuf, Vec<String>)> {
+        let script = bin_script(prefix, package, bin)?;
         Some((self.node.clone(), vec![script.to_string_lossy().into()]))
     }
+}
+
+/// Шлях до скрипта `bin` пакета, якщо пакет встановлено
+pub fn bin_script(prefix: &Path, package: &str, bin: &str) -> Option<PathBuf> {
+    check_package(package).ok()?;
+    let dir = prefix.join("node_modules").join(package);
+    let pkg: serde_json::Value = serde_json::from_str(&fs::read_to_string(dir.join("package.json")).ok()?).ok()?;
+    let rel = match &pkg["bin"] {
+        serde_json::Value::String(s) => s.as_str(),
+        serde_json::Value::Object(m) => m.get(bin)?.as_str()?,
+        _ => return None,
+    };
+    let script = dir.join(rel);
+    script.is_file().then_some(script)
 }
 
 /// Остання версія пакета з реєстру npm

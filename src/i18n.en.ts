@@ -183,8 +183,6 @@ export const EN: Record<string, string> = {
   "Підсвітка синтаксису окремо від теми інтерфейсу": "Syntax highlighting, independent of the theme",
   "Як у теми": "From theme",
   "як у теми": "from theme",
-  "Тінь панелей": "Panel glow",
-  "Світіння навколо плаваючих панелей": "Glow around floating panels",
   "Фон програми": "App background",
   "Під панелями": "Behind the panels",
   "Фон лівої панелі": "Sidebar background",
@@ -266,8 +264,6 @@ export const EN: Record<string, string> = {
   "Згорнути": "Minimize",
   "Розгорнути": "Maximize",
   "Відновити": "Restore",
-  "Системна рамка вікна": "Native window frame",
-  "Рамка й кнопки вікна від системи замість своєї верхньої панелі": "Use the system title bar and window buttons instead of the built-in one",
 
   // ───── про програму ─────
   "Про програму": "About",
