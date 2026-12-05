@@ -7,7 +7,7 @@ import ExtensionItem from "./extensions/ExtensionItem.vue";
 
 const store = useExtensions();
 
-// каталог великий (~1000): показуємо порціями
+// the catalog is big (~1000): show it in pages
 const PAGE = 60;
 const shown = ref(PAGE);
 const showInstalled = ref(true);

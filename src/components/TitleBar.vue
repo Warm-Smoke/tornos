@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Своя верхня панель вікна замість системної (tauri.conf.json: "decorations": false).
-// Тягнути вікно — за будь-яке порожнє місце панелі, подвійний клік — розгорнути.
-// Краї вікна для зміни розміру — невидимі смужки по периметру (без системної рамки їх нема).
+// Our own window title bar instead of the system one (tauri.conf.json: "decorations": false).
+// Drag the window by any empty spot on the bar, double-click to maximize.
+// Resize edges are invisible strips around the window (without the system frame there are none).
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useWorkspace } from "../stores/workspace";
@@ -27,11 +27,11 @@ async function syncMaximized() {
   try {
     maximized.value = await win.isMaximized();
   } catch {
-    // не в Tauri (dev/mock.html) — нічого страшного
+    // not in Tauri (dev/mock.html) — no harm done
   }
 }
 
-/** Тягнемо вікно лише за «порожнє» місце: не за кнопки й не за поле пошуку */
+/** Drag the window only by an "empty" spot: not by buttons or the search field */
 function onDown(e: MouseEvent) {
   if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
   if (e.detail === 2) {
@@ -74,7 +74,7 @@ onBeforeUnmount(() => unlisten?.());
   <header class="titlebar" @mousedown="onDown">
     <div class="brand">
       <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
-        <!-- верстат (tornos) + тепла цятка диму -->
+        <!-- a lathe (tornos) + a warm puff of smoke -->
         <rect x="3" y="15" width="18" height="4" rx="1.5" fill="currentColor" opacity="0.35" />
         <path d="M6 15V9.5a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3V15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
         <circle cx="12" cy="11" r="2" fill="currentColor" />
@@ -142,7 +142,7 @@ onBeforeUnmount(() => unlisten?.());
   letter-spacing: 0.02em;
 }
 
-/* «командний центр» посередині: назва файлу й проєкту, клік — швидке відкриття */
+/* the "command center" in the middle: file and project name, click — quick open */
 .center {
   display: flex;
   align-items: center;
@@ -226,7 +226,7 @@ kbd {
   color: #fff;
 }
 
-/* невидимі смужки по краях вікна для зміни розміру */
+/* invisible strips along the window edges for resizing */
 .edge {
   position: fixed;
   z-index: 2000;

@@ -18,11 +18,20 @@ interface AppInfo {
 }
 
 const version = ref(meta.version);
+// THIRD_PARTY_LICENSES.md (~0.5 MB) is bundled into the app but loaded only when asked for
+const licenses = ref<string | null>(null);
+const licensesOpen = ref(false);
+async function toggleLicenses() {
+  licensesOpen.value = !licensesOpen.value;
+  if (licensesOpen.value && licenses.value == null) {
+    licenses.value = (await import("../../../THIRD_PARTY_LICENSES.md?raw")).default;
+  }
+}
 const tauri = ref("—");
 const info = ref<AppInfo | null>(null);
 const copied = ref(false);
 
-// версії залежностей з package.json, без ^ і ~
+// dependency versions from package.json, without ^ and ~
 const dep = (name: keyof typeof pkg.dependencies) => pkg.dependencies[name].replace(/^[\^~]/, "");
 
 const rows = computed(() => [
@@ -59,7 +68,7 @@ async function copyInfo() {
 }
 
 onMounted(async () => {
-  // поза Tauri (dev/mock.html) частини даних просто не буде
+  // outside Tauri (dev/mock.html) part of the data simply won't be there
   try {
     version.value = await getVersion();
     tauri.value = await getTauriVersion();
@@ -112,7 +121,14 @@ onMounted(async () => {
       </li>
     </ul>
 
-    <p class="copy muted">© 2026 Warm Smoke</p>
+    <div class="actions">
+      <button class="btn ghost" @click="toggleLicenses">
+        {{ licensesOpen ? t("Сховати ліцензії") : t("Ліцензії сторонніх компонентів") }}
+      </button>
+    </div>
+    <pre v-if="licensesOpen" class="licenses glass selectable">{{ licenses ?? "…" }}</pre>
+
+    <p class="copy muted">© 2026 Warm Smoke · {{ t("Ліцензія") }}: Mozilla Public License 2.0</p>
   </div>
 </template>
 
@@ -211,6 +227,16 @@ h4 {
 
 .credits a:hover {
   text-decoration: underline;
+}
+
+.licenses {
+  max-height: 60vh;
+  margin: 0;
+  padding: 0.9rem 1.1rem;
+  overflow: auto;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
 }
 
 .copy {

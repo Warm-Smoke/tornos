@@ -1,10 +1,10 @@
-//! Node.js і npm для мовних серверів (і для розширень Zed, яким вони потрібні).
+//! Node.js and npm for language servers (and for Zed extensions that need them).
 //!
-//! Беремо системні node + npm, якщо є обидва. Інакше, як Zed, завантажуємо свій Node.js
-//! у теку даних програми (з перевіркою SHA-256) і користуємося ним.
+//! Uses the system node + npm if both exist. Otherwise, like Zed, downloads its own Node.js
+//! into the app data folder (SHA-256 checked) and uses that.
 //!
-//! Скрипти з `node_modules/.bin` починаються з `#!/usr/bin/env node`, а наш node може не бути
-//! в PATH, тому їх завжди запускаємо явно: `node <скрипт>`.
+//! Scripts in `node_modules/.bin` start with `#!/usr/bin/env node`, and our node may not be
+//! in PATH, so they are always run explicitly: `node <script>`.
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 const VERSION: &str = "v26.14.0";
-/// SHA256SUMS з nodejs.org/dist/<VERSION>/: архів → сума
+/// SHA256SUMS from nodejs.org/dist/<VERSION>/: archive → checksum
 const SHA256: &[(&str, &str)] = &[
     ("linux-x64.tar.gz", "a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"),
     ("linux-arm64.tar.gz", "206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7"),
@@ -26,7 +26,7 @@ const MAX_DOWNLOAD: u64 = 200 * 1024 * 1024;
 #[derive(Clone, Debug)]
 pub struct NodeRuntime {
     pub node: PathBuf,
-    /// як запустити npm: програма + перші аргументи
+    /// how to run npm: program + leading arguments
     npm: (PathBuf, Vec<String>),
 }
 
@@ -36,12 +36,12 @@ pub struct Node {
 }
 
 impl Node {
-    /// `dir` — тека для власного Node.js (`<дані>/node`)
+    /// `dir` — folder for our own Node.js (`<data>/node`)
     pub fn new(dir: PathBuf) -> Self {
         Self { dir, ready: Mutex::new(None) }
     }
 
-    /// Знайти або завантажити Node.js. Довго лише перший раз.
+    /// Find or download Node.js. Slow only the first time.
     pub fn runtime(&self) -> Result<NodeRuntime, String> {
         let mut ready = self.ready.lock().unwrap();
         if let Some(r) = ready.as_ref() {
@@ -61,7 +61,7 @@ impl Node {
             "aarch64" => "arm64",
             a => return Err(format!("no Node.js build for {a}")),
         };
-        // Linux: bin/node + lib/node_modules/npm; Windows: node.exe + node_modules/npm поруч
+        // Linux: bin/node + lib/node_modules/npm; Windows: node.exe + node_modules/npm next to it
         let (os, ext, node, npm_cli) = if cfg!(windows) {
             ("win", "zip", "node.exe", "node_modules/npm/bin/npm-cli.js")
         } else {
@@ -95,7 +95,7 @@ impl Node {
             return Err(format!("Node.js download is corrupted (sha256 {got})"));
         }
 
-        // розпаковуємо поруч і перейменовуємо: обірване розпакування не виглядатиме готовим
+        // unpack next to it and rename: an interrupted unpack won't look finished
         fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
         let tmp = self.dir.join(format!(".{name}.partial"));
         let _ = fs::remove_dir_all(&tmp);
@@ -116,7 +116,7 @@ impl Node {
 }
 
 impl NodeRuntime {
-    /// PATH з текою node на початку — щоб скрипти встановлення пакетів знаходили node
+    /// PATH with node's folder first — so package install scripts find node
     fn path_env(&self) -> std::ffi::OsString {
         let mut dirs = vec![self.node.parent().unwrap_or(Path::new("/")).to_path_buf()];
         if let Some(p) = std::env::var_os("PATH") {
@@ -125,7 +125,7 @@ impl NodeRuntime {
         std::env::join_paths(dirs).unwrap_or_default()
     }
 
-    /// `npm install --prefix <prefix> <пакет>@<версія>`
+    /// `npm install --prefix <prefix> <package>@<version>`
     pub fn npm_install(&self, prefix: &Path, package: &str, version: &str) -> Result<(), String> {
         check_package(package)?;
         fs::create_dir_all(prefix).map_err(|e| e.to_string())?;
@@ -147,15 +147,15 @@ impl NodeRuntime {
         }
     }
 
-    /// Як запустити bin пакета: node + скрипт з поля `bin` у його package.json.
-    /// (Не через `node_modules/.bin`: там симлінки на Linux і шими .cmd на Windows.)
+    /// How to run a package's bin: node + the script from the `bin` field of its package.json.
+    /// (Not through `node_modules/.bin`: those are symlinks on Linux and .cmd shims on Windows.)
     pub fn bin_command(&self, prefix: &Path, package: &str, bin: &str) -> Option<(PathBuf, Vec<String>)> {
         let script = bin_script(prefix, package, bin)?;
         Some((self.node.clone(), vec![script.to_string_lossy().into()]))
     }
 }
 
-/// Шлях до скрипта `bin` пакета, якщо пакет встановлено
+/// Path to a package's `bin` script, if the package is installed
 pub fn bin_script(prefix: &Path, package: &str, bin: &str) -> Option<PathBuf> {
     check_package(package).ok()?;
     let dir = prefix.join("node_modules").join(package);
@@ -169,7 +169,7 @@ pub fn bin_script(prefix: &Path, package: &str, bin: &str) -> Option<PathBuf> {
     script.is_file().then_some(script)
 }
 
-/// Остання версія пакета з реєстру npm
+/// Latest package version from the npm registry
 pub fn npm_latest_version(package: &str) -> Result<String, String> {
     check_package(package)?;
     #[derive(Deserialize)]
@@ -185,7 +185,7 @@ pub fn npm_latest_version(package: &str) -> Result<String, String> {
     Ok(latest.version)
 }
 
-/// Встановлена версія: `<prefix>/node_modules/<пакет>/package.json`
+/// Installed version: `<prefix>/node_modules/<package>/package.json`
 pub fn npm_installed_version(prefix: &Path, package: &str) -> Result<Option<String>, String> {
     check_package(package)?;
     let path = prefix.join("node_modules").join(package).join("package.json");
@@ -197,7 +197,7 @@ pub fn npm_installed_version(prefix: &Path, package: &str) -> Result<Option<Stri
     Ok(serde_json::from_str::<Pkg>(&text).ok().and_then(|p| p.version))
 }
 
-/// Ім'я пакета npm: `name` або `@scope/name`, без `..` і дивних символів
+/// npm package name: `name` or `@scope/name`, no `..` and no odd characters
 fn check_package(name: &str) -> Result<(), String> {
     let ok_part = |s: &str| !s.is_empty() && s != "." && s != ".." && s.chars().all(|c| c.is_ascii_alphanumeric() || "-._~".contains(c));
     let ok = match name.strip_prefix('@') {

@@ -1,7 +1,7 @@
-// Гарячі клавіші: значення за замовчуванням + перевизначення з налаштувань.
-// Комбінації записуємо як у VSCode: "Ctrl+Shift+P", акорди через пробіл: "Ctrl+K Ctrl+T".
-// Клавішу беремо з e.code (фізична клавіша), а не з e.key: інакше на українській розкладці
-// Ctrl+P приходить як Ctrl+З і нічого не спрацьовує.
+// Keybindings: defaults + overrides from settings.
+// Combinations are written like in VS Code: "Ctrl+Shift+P", chords separated by a space: "Ctrl+K Ctrl+T".
+// The key comes from e.code (the physical key), not e.key: otherwise on the Ukrainian layout
+// Ctrl+P arrives as Ctrl+З and nothing fires.
 import { ref } from "vue";
 import { settings } from "../settings";
 
@@ -26,7 +26,7 @@ export const DEFAULT_KEYS: Record<string, string[]> = {
   "app.settings": ["Ctrl+,"],
 };
 
-/** Команди, що працюють і коли фокус у терміналі. Решту клавіш отримує шел (Ctrl+W, Ctrl+B…). */
+/** Commands that work even when the terminal has focus. The shell gets all other keys (Ctrl+W, Ctrl+B…). */
 const IN_TERMINAL = new Set([
   "palette.commands",
   "go.file",
@@ -72,7 +72,7 @@ const CODE_NAMES: Record<string, string> = {
 
 const MODS = ["Ctrl", "Shift", "Alt", "Meta"];
 
-/** Подія → "Ctrl+Shift+P"; null — натиснули лише модифікатор */
+/** Event → "Ctrl+Shift+P"; null — only a modifier was pressed */
 export function comboFromEvent(e: KeyboardEvent): string | null {
   if (["Control", "Shift", "Alt", "Meta", "AltGraph"].includes(e.key)) return null;
   const code = e.code;
@@ -89,7 +89,7 @@ export function comboFromEvent(e: KeyboardEvent): string | null {
   return [...mods, key].join("+");
 }
 
-/** "shift+ctrl+p" → "Ctrl+Shift+P" (порядок модифікаторів однаковий скрізь) */
+/** "shift+ctrl+p" → "Ctrl+Shift+P" (the same modifier order everywhere) */
 export function normalize(sequence: string): string {
   return sequence
     .trim()
@@ -111,7 +111,7 @@ export function isCustomized(id: string) {
   return id in settings.keybindings;
 }
 
-/** Усі прив'язки: послідовність → id команди */
+/** All bindings: sequence → command id */
 function table(): Map<string, string> {
   const map = new Map<string, string>();
   const ids = new Set([...Object.keys(DEFAULT_KEYS), ...Object.keys(settings.keybindings)]);
@@ -119,7 +119,7 @@ function table(): Map<string, string> {
   return map;
 }
 
-/** Хто ще має цю комбінацію (для попередження про конфлікт) */
+/** Who else has this combination (for the conflict warning) */
 export function conflictsWith(sequence: string, exceptId: string): string[] {
   const seq = normalize(sequence);
   const ids = new Set([...Object.keys(DEFAULT_KEYS), ...Object.keys(settings.keybindings)]);
@@ -129,8 +129,8 @@ export function conflictsWith(sequence: string, exceptId: string): string[] {
 export type Match = { kind: "command"; id: string } | { kind: "chord" } | { kind: "none" };
 
 /**
- * Розпізнати натискання. `pending` — перша частина акорду, якщо вона вже була.
- * Повертає команду, «чекаємо другу частину акорду» або нічого.
+ * Recognize a key press. `pending` — the first part of a chord, if there was one.
+ * Returns a command, "waiting for the second part of a chord" or nothing.
  */
 export function match(e: KeyboardEvent, pending: string | null, inTerminal: boolean): { result: Match; combo: string | null } {
   const combo = comboFromEvent(e);
@@ -148,5 +148,5 @@ export function match(e: KeyboardEvent, pending: string | null, inTerminal: bool
   return { result: { kind: "none" }, combo };
 }
 
-/** Поки в налаштуваннях записують нову комбінацію, App.vue не виконує команди */
+/** While a new combination is being recorded in settings, App.vue runs no commands */
 export const recordingKeys = ref(false);

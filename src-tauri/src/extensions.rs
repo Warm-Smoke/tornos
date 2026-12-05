@@ -1,9 +1,9 @@
-//! Розширення Zed: реєстр, встановлення, видалення, список встановлених.
+//! Zed extensions: registry, install, uninstall, list of installed ones.
 //!
-//! Архів розширення (api.zed.dev/extensions/<id>/download):
+//! An extension archive (api.zed.dev/extensions/<id>/download):
 //!   extension.toml
-//!   extension.wasm            — код розширення (запускає ext_host: мовні сервери)
-//!   grammars/<grammar>.wasm   — граматика tree-sitter, вже зібрана
+//!   extension.wasm            — extension code (run by ext_host: language servers)
+//!   grammars/<grammar>.wasm   — a tree-sitter grammar, already built
 //!   languages/<lang>/…        — config.toml, highlights.scm, injections.scm
 //!   themes/*.json, icon_themes/*.json, snippets/*.json
 
@@ -17,11 +17,11 @@ use std::sync::Arc;
 use tauri::State;
 
 const REGISTRY: &str = "https://api.zed.dev/extensions";
-/// Без цього реєстр віддає лише ~20 старих розширень схеми 0
+/// Without it the registry returns only ~20 old schema-0 extensions
 const MAX_SCHEMA: &str = "1";
 const MAX_ARCHIVE: u64 = 100 * 1024 * 1024;
 
-/// Розширення так, як його бачить UI: з реєстру чи з диска.
+/// An extension as the UI sees it: from the registry or from disk.
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all(serialize = "camelCase"))]
 pub struct ExtensionInfo {
@@ -50,7 +50,7 @@ fn check_id(id: &str) -> Result<(), String> {
     Ok(())
 }
 
-// ───── реєстр ─────
+// ───── registry ─────
 
 pub fn search(query: &str, provides: Option<&str>) -> Result<Vec<ExtensionInfo>, String> {
     #[derive(Deserialize)]
@@ -73,7 +73,7 @@ pub fn search(query: &str, provides: Option<&str>) -> Result<Vec<ExtensionInfo>,
     Ok(page.data)
 }
 
-/// Завантажує розширення з реєстру і розпаковує в `root/<id>`.
+/// Downloads an extension from the registry and unpacks it into `root/<id>`.
 pub fn install(root: &Path, id: &str) -> Result<PathBuf, String> {
     check_id(id)?;
     let mut response = ureq::get(&format!("{REGISTRY}/{id}/download"))
@@ -91,7 +91,7 @@ pub fn install(root: &Path, id: &str) -> Result<PathBuf, String> {
     let staging = root.join(format!(".{id}.part"));
     let _ = fs::remove_dir_all(&staging);
 
-    // tar сам відкидає шляхи з «..» та абсолютні шляхи
+    // tar itself rejects paths with ".." and absolute paths
     let mut tar = tar::Archive::new(flate2::read::GzDecoder::new(archive.as_slice()));
     tar.unpack(&staging).map_err(|e| format!("{id}: unpacking failed: {e}"))?;
     if !staging.join("extension.toml").is_file() {
@@ -113,7 +113,7 @@ pub fn uninstall(root: &Path, id: &str) -> Result<(), String> {
     fs::remove_dir_all(dir).map_err(|e| format!("{id}: {e}"))
 }
 
-/// README з GitHub-репозиторію розширення (в архіві його немає).
+/// README from the extension's GitHub repository (the archive doesn't have it).
 pub fn readme(repository: &str) -> Result<Option<String>, String> {
     let Some(path) = repository
         .trim_end_matches('/')
@@ -141,9 +141,9 @@ pub fn readme(repository: &str) -> Result<Option<String>, String> {
     Ok(None)
 }
 
-// ───── встановлені ─────
+// ───── installed ─────
 
-/// Тільки ті поля extension.toml, що потрібні для списку.
+/// Only the extension.toml fields the list needs.
 #[derive(Deserialize)]
 struct Manifest {
     id: String,
@@ -182,7 +182,7 @@ pub fn read_installed(dir: &Path) -> Result<ExtensionInfo, String> {
     let text = fs::read_to_string(dir.join("extension.toml")).map_err(|e| e.to_string())?;
     let m: Manifest = toml::from_str(&text).map_err(|e| format!("{}: {e}", dir.display()))?;
 
-    // старі розширення не перелічують вміст у маніфесті: дивимось на папки
+    // old extensions don't list their contents in the manifest: look at the folders
     let mut provides = Vec::new();
     let mut add = |yes: bool, what: &str| {
         if yes {
@@ -224,7 +224,7 @@ pub fn installed(root: &Path) -> Vec<ExtensionInfo> {
     out
 }
 
-// ───── команди ─────
+// ───── commands ─────
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(f).await.map_err(|e| e.to_string())?
@@ -281,12 +281,12 @@ pub async fn extension_readme(repository: String) -> Result<Option<String>, Stri
 mod tests {
     use super::*;
 
-    /// Ходить в інтернет: cargo test -- --ignored
+    /// Needs the internet: cargo test -- --ignored
     #[test]
     #[ignore]
     fn registry_roundtrip() {
         let all = search("", None).unwrap();
-        assert!(all.len() > 100, "реєстр віддав лише {}", all.len());
+        assert!(all.len() > 100, "the registry returned only {}", all.len());
         let themes = search("", Some("themes")).unwrap();
         assert!(themes.iter().all(|e| e.provides.iter().any(|p| p == "themes")));
 

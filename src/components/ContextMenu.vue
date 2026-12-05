@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 
-// Плаваюче меню біля курсора. Закривається кліком повз, Esc або вибором пункту.
+// A floating menu by the cursor. Closes on an outside click, Esc or choosing an item.
 export interface MenuItem {
   label: string;
   hint?: string;
@@ -29,7 +29,7 @@ function onKey(e: KeyboardEvent) {
 
 onMounted(async () => {
   await nextTick();
-  // не вилазити за край вікна
+  // don't go past the window edge
   const r = el.value!.getBoundingClientRect();
   pos.value = {
     x: Math.min(props.x, window.innerWidth - r.width - 8),

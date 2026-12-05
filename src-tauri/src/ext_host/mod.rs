@@ -1,11 +1,11 @@
-//! Запуск `extension.wasm` з розширень Zed: компонент WebAssembly + WASI на wasmtime.
+//! Running `extension.wasm` from Zed extensions: a WebAssembly component + WASI on wasmtime.
 //!
-//! Поки що — лише те, що потрібно для мовних серверів: розширення каже, як поставити й запустити
-//! сервер (`language-server-command`), і дає його параметри ініціалізації та налаштування.
-//! Підтримуємо API zed:extension 0.6–0.7 (WIT лежить у `wit/zed-0.6.0`).
+//! For now only what language servers need: the extension says how to install and start the
+//! server (`language-server-command`) and provides its initialization options and settings.
+//! Supports the zed:extension API 0.6–0.7 (the WIT is in `wit/zed-0.6.0`).
 //!
-//! Кожне розширення працює у своїй робочій теці `<дані>/extension-work/<id>`: це його «поточна
-//! тека» у WASI, туди воно завантажує файли й ставить npm-пакети. Більше нічого з диска йому не видно.
+//! Each extension works in its own folder `<data>/extension-work/<id>`: that is its "current
+//! directory" in WASI, where it downloads files and installs npm packages. Nothing else on disk is visible to it.
 
 mod api;
 
@@ -20,7 +20,7 @@ use wasmtime::{Engine, Store};
 
 pub use api::Command;
 
-/// Повідомлення про встановлення сервера: (сервер, стан) → фронтенд
+/// Server installation updates: (server, state) → frontend
 pub type StatusFn = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 // ───── extension.toml ─────
@@ -31,7 +31,7 @@ pub struct Manifest {
     pub lib: Option<Lib>,
     #[serde(default)]
     pub language_servers: BTreeMap<String, ServerEntry>,
-    /// дозволи розширення, напр. `{ kind = "process:exec", command = "cargo", args = ["*"] }`
+    /// extension permissions, e.g. `{ kind = "process:exec", command = "cargo", args = ["*"] }`
     #[serde(default)]
     pub capabilities: Vec<toml::Value>,
 }
@@ -46,12 +46,12 @@ pub struct Lib {
 pub struct ServerEntry {
     #[serde(default)]
     pub name: Option<String>,
-    /// стара форма: одна мова
+    /// the old form: a single language
     #[serde(default)]
     pub language: Option<String>,
     #[serde(default)]
     pub languages: Vec<String>,
-    /// назва мови Zed → languageId для LSP («Vue.js» → «vue»)
+    /// Zed language name → LSP languageId ("Vue.js" → "vue")
     #[serde(default)]
     pub language_ids: HashMap<String, String>,
 }
@@ -61,28 +61,28 @@ pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
     toml::from_str(&text).map_err(|e| format!("{}: {e}", dir.display()))
 }
 
-/// Чи вміємо запустити extension.wasm цієї версії API
+/// Whether we can run an extension.wasm built for this API version
 fn supported(version: &str) -> bool {
     let mut it = version.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
     matches!((it.next(), it.next()), (Some(0), Some(6..=7)))
 }
 
-/// Мовний сервер з розширення — так, як його бачить решта програми
+/// A language server from an extension, as the rest of the app sees it
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct ExtensionServer {
     pub extension: String,
-    /// id сервера в розширенні, напр. `vue-language-server`
+    /// server id within the extension, e.g. `vue-language-server`
     pub server: String,
     pub name: String,
-    /// назви мов Zed («Vue.js»)
+    /// Zed language names ("Vue.js")
     pub languages: Vec<String>,
     pub language_ids: HashMap<String, String>,
-    /// None — можна запускати; інакше — чому ні
+    /// None — can be started; otherwise — why not
     pub unsupported: Option<String>,
 }
 
-// ───── хост ─────
+// ───── host ─────
 
 pub struct ExtensionHost {
     engine: Engine,
@@ -115,7 +115,7 @@ impl ExtensionHost {
         })
     }
 
-    /// Усі мовні сервери з установлених розширень
+    /// All language servers from installed extensions
     pub fn servers(&self) -> Vec<ExtensionServer> {
         let mut out = Vec::new();
         let Ok(read) = fs::read_dir(&self.extensions_dir) else { return out };
@@ -154,7 +154,7 @@ impl ExtensionHost {
         out
     }
 
-    /// Розширення перевстановили чи видалили — завантажимо заново, коли знадобиться
+    /// The extension was reinstalled or removed — load it again when needed
     pub fn forget(&self, extension: &str) {
         self.loaded.lock().unwrap().remove(extension);
     }
@@ -185,7 +185,7 @@ impl ExtensionHost {
         Ok(loaded)
     }
 
-    /// Викликати функцію розширення з «робочою текою» проєкту (worktree)
+    /// Call an extension function with the project's worktree
     fn with_worktree<T>(
         &self,
         extension: &str,
@@ -201,7 +201,7 @@ impl ExtensionHost {
         match result {
             Ok(r) => r.map_err(|e| format!("{extension}: {e}")),
             Err(trap) => {
-                // після паніки всередині wasm екземпляр уже не годиться — створимо новий наступного разу
+                // after a panic inside wasm the instance is unusable — create a new one next time
                 drop(l);
                 self.forget(extension);
                 Err(format!("{extension}: {trap:#}"))
@@ -221,8 +221,8 @@ impl ExtensionHost {
         self.with_worktree(extension, root, |b, s, wt| b.call_language_server_workspace_configuration(s, server, wt))
     }
 
-    /// Налаштування, які розширення додає ІНШОМУ серверу (Vue → TypeScript: плагін @vue/typescript-plugin).
-    /// Повертає (параметри ініціалізації, налаштування) від усіх розширень зі своїми серверами.
+    /// Settings an extension adds to ANOTHER server (Vue → TypeScript: the @vue/typescript-plugin plugin).
+    /// Returns (initialization options, settings) from all extensions that have servers.
     pub fn additional_for(&self, target: &str, root: &str) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
         let mut init = Vec::new();
         let mut config = Vec::new();
@@ -263,7 +263,7 @@ mod tests {
         assert!(!supported("1.0.0"));
     }
 
-    /// Справжнє розширення Vue: TORNOS_TEST_EXT=<тека розширень> cargo test --lib -- --ignored vue_command
+    /// The real Vue extension: TORNOS_TEST_EXT=<extensions folder> cargo test --lib -- --ignored vue_command
     #[test]
     #[ignore]
     fn vue_command() {

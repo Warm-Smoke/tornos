@@ -1,4 +1,4 @@
-// Стан інтерфейсу: бічна панель, палітра, нижня панель (термінал).
+// UI state: sidebar, palette, bottom panel (terminal).
 import { defineStore } from "pinia";
 import { ref, watch } from "vue";
 
@@ -31,15 +31,15 @@ export const useUi = defineStore("ui", () => {
 
   const panelOpen = ref(saved.panelOpen === true);
   const panelHeight = ref(clamp(saved.panelHeight, PANEL.min, 2000, PANEL.default));
-  /** що показує нижня панель */
+  /** what the bottom panel shows */
   const panelView = ref<PanelView>(saved.panelView === "problems" ? "problems" : "terminal");
 
   const palette = ref<PaletteMode | null>(null);
-  /** просимо панель пошуку взяти фокус (лічильник, щоб спрацьовувало щоразу) */
+  /** asks the search panel to take focus (a counter, so it fires every time) */
   const focusSearch = ref(0);
-  /** просимо відкрити ще один термінал */
+  /** asks to open one more terminal */
   const newTerminal = ref(0);
-  /** тека з минулого запуску (для settings.restoreFolder) */
+  /** the folder from the last start (for settings.restoreFolder) */
   const lastRoot = ref<string | null>(typeof saved.lastRoot === "string" ? saved.lastRoot : null);
 
   watch([sidebarWidth, sidebarHidden, panelOpen, panelHeight, lastRoot, panelView], () => {
@@ -56,7 +56,7 @@ export const useUi = defineStore("ui", () => {
         }),
       );
     } catch {
-      // без localStorage просто не запам'ятовуємо
+      // without localStorage we just don't remember
     }
   });
 
@@ -82,7 +82,7 @@ export const useUi = defineStore("ui", () => {
       panelOpen.value = true;
       newTerminal.value++;
     },
-    /** кнопка/клавіша для вкладки панелі: відкрити її, а якщо вона вже на екрані — сховати панель */
+    /** button/key for a panel tab: open it, and if it's already on screen — hide the panel */
     togglePanel(view: PanelView) {
       if (panelOpen.value && panelView.value === view) panelOpen.value = false;
       else {

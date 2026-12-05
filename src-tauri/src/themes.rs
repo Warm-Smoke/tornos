@@ -1,6 +1,6 @@
-//! Теми з розширень Zed (themes/*.json).
-//! Кольори інтерфейсу віддаємо як є (UI сам вирішує, що куди), а кольори синтаксису
-//! одразу зводимо до нашої легенди токенів, бо тут живе логіка `token_id`.
+//! Themes from Zed extensions (themes/*.json).
+//! UI colors are passed as is (the UI decides what goes where), while syntax colors are
+//! mapped to our token legend right here, because this is where the `token_id` logic lives.
 
 use crate::syntax::tokens::{token_id, LEGEND};
 use crate::syntax::Syntax;
@@ -24,18 +24,18 @@ pub struct TokenStyle {
 
 #[derive(Serialize)]
 pub struct ThemeInfo {
-    /// "<id розширення>/<назва теми>"
+    /// "<extension id>/<theme name>"
     id: String,
     name: String,
     /// "dark" | "light"
     appearance: String,
     source: String,
-    /// плоскі кольори Zed: "editor.background" → "#282c33ff"
+    /// flat Zed colors: "editor.background" → "#282c33ff"
     colors: BTreeMap<String, String>,
-    /// курсор і виділення першого гравця
+    /// the first player's cursor and selection
     cursor: Option<String>,
     selection: Option<String>,
-    /// тип токена з нашої легенди → стиль
+    /// token type from our legend → style
     tokens: BTreeMap<String, TokenStyle>,
 }
 
@@ -64,8 +64,8 @@ fn style_of(v: &Value) -> TokenStyle {
     }
 }
 
-/// Для кожного нашого типу токена беремо найзагальніший ключ теми, що в нього потрапляє:
-/// "function" краще за "function.method.call".
+/// For each of our token types, take the most general theme key that maps to it:
+/// "function" beats "function.method.call".
 fn map_syntax(syntax: &serde_json::Map<String, Value>) -> BTreeMap<String, TokenStyle> {
     let mut best: BTreeMap<&str, (usize, TokenStyle)> = BTreeMap::new();
     for (key, value) in syntax {
@@ -75,7 +75,7 @@ fn map_syntax(syntax: &serde_json::Map<String, Value>) -> BTreeMap<String, Token
         }
         let ty = LEGEND[id as usize - 1];
         let depth = key.split('.').count();
-        // точна назва нашого типу виграє завжди
+        // the exact name of our type always wins
         let rank = if key == ty { 0 } else { depth };
         let style = style_of(value);
         if style.color.is_none() && !style.italic && !style.bold {
@@ -122,7 +122,7 @@ fn parse_file(path: &Path, source: &str) -> Result<Vec<ThemeInfo>, String> {
         .collect())
 }
 
-/// Теми всіх встановлених розширень + помилки по дорозі.
+/// Themes of all installed extensions + errors along the way.
 pub fn load_all(extensions_dir: &Path) -> (Vec<ThemeInfo>, Vec<String>) {
     let mut themes = Vec::new();
     let mut errors = Vec::new();
@@ -187,14 +187,14 @@ mod tests {
         assert!(!m.contains_key("embedded"));
     }
 
-    /// TORNOS_TEST_EXT=<папка з розпакованими розширеннями> cargo test -- --ignored
+    /// TORNOS_TEST_EXT=<folder with unpacked extensions> cargo test -- --ignored
     #[test]
     #[ignore]
     fn loads_real_theme_extension() {
         let dir = std::env::var("TORNOS_TEST_EXT").unwrap();
         let (themes, errors) = load_all(Path::new(&dir));
         assert!(errors.is_empty(), "{errors:#?}");
-        let t = themes.iter().find(|t| t.name.contains("Mocha")).expect("немає теми Mocha");
+        let t = themes.iter().find(|t| t.name.contains("Mocha")).expect("no Mocha theme");
         assert_eq!(t.appearance, "dark");
         assert!(t.colors.contains_key("editor.background"));
         assert!(t.tokens.contains_key("keyword") && t.tokens.contains_key("string"));

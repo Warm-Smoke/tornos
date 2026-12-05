@@ -1,4 +1,4 @@
-//! Дані для розділу «Про програму»: система, шляхи, версії компонентів.
+//! Data for the About section: system, paths, component versions.
 
 use crate::syntax::Syntax;
 use serde::Serialize;
@@ -10,11 +10,11 @@ use tauri::{Manager, State};
 pub struct AppInfo {
     os: &'static str,
     arch: &'static str,
-    /// куди ставляться розширення Zed
+    /// where Zed extensions are installed
     extensions_dir: String,
-    /// тека даних програми (там і вебв'ю зі своїм localStorage — налаштування)
+    /// the app data folder (the webview with its localStorage — settings — lives there too)
     data_dir: String,
-    /// версія tree-sitter, з якою зібрано підсвітку
+    /// the tree-sitter version highlighting is built with
     tree_sitter_abi: usize,
 }
 

@@ -21,8 +21,8 @@ importers:
         specifier: ^2
         version: 2.7.3
       '@warmsmoke/floating-material':
-        specifier: git+https://dev-git.warmsmoke.org/Warm-Smoke/floating-material.git#v0.1.0
-        version: git+https://dev-git.warmsmoke.org/Warm-Smoke/floating-material.git#4f9c6ba355f1d63fc687f7315bfc8d0f5396d84e
+        specifier: git+https://github.com/Warm-Smoke/floating-material.git#v0.1.1
+        version: https://codeload.github.com/Warm-Smoke/floating-material/tar.gz/32c2710be63c5b7c6e76ce1247590cfbe31b11ca
       '@xterm/addon-fit':
         specifier: ^0.11.0
         version: 0.11.0
@@ -358,9 +358,9 @@ packages:
   '@vue/shared@3.5.47':
     resolution: {integrity: sha512-MrIBiAoWPEs9NBg2ZElTghaUMDfpVL+Zbogw31saY9vmHXShBncOAUzuYkAVASRWB3AsDhgCcn8L9LDG7Lez2Q==}
 
-  '@warmsmoke/floating-material@git+https://dev-git.warmsmoke.org/Warm-Smoke/floating-material.git#4f9c6ba355f1d63fc687f7315bfc8d0f5396d84e':
-    resolution: {commit: 4f9c6ba355f1d63fc687f7315bfc8d0f5396d84e, repo: https://dev-git.warmsmoke.org/Warm-Smoke/floating-material.git, type: git}
-    version: 0.1.0
+  '@warmsmoke/floating-material@https://codeload.github.com/Warm-Smoke/floating-material/tar.gz/32c2710be63c5b7c6e76ce1247590cfbe31b11ca':
+    resolution: {gitHosted: true, integrity: sha512-ZN3rCL1mqe+GAhOTwewOSk+vXthiQ70hAVe9wItxiU1EKGo7FyHczb64Fxz6ngXrWIjzJ86mk0yc/pt8X0HiMA==, tarball: https://codeload.github.com/Warm-Smoke/floating-material/tar.gz/32c2710be63c5b7c6e76ce1247590cfbe31b11ca}
+    version: 0.1.1
 
   '@xterm/addon-fit@0.11.0':
     resolution: {integrity: sha512-jYcgT6xtVYhnhgxh3QgYDnnNMYTcf8ElbxxFzX0IZo+vabQqSPAjC3c1wJrKB5E19VwQei89QCiZZP86DCPF7g==}
@@ -888,7 +888,7 @@ snapshots:
 
   '@vue/shared@3.5.47': {}
 
-  '@warmsmoke/floating-material@git+https://dev-git.warmsmoke.org/Warm-Smoke/floating-material.git#4f9c6ba355f1d63fc687f7315bfc8d0f5396d84e': {}
+  '@warmsmoke/floating-material@https://codeload.github.com/Warm-Smoke/floating-material/tar.gz/32c2710be63c5b7c6e76ce1247590cfbe31b11ca': {}
 
   '@xterm/addon-fit@0.11.0': {}
 

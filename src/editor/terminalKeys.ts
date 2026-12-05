@@ -1,5 +1,5 @@
-// Які гарячі клавіші програма забирає собі, навіть коли фокус у терміналі.
-// Список команд — IN_TERMINAL у keybindings.ts; решту (Ctrl+W, Ctrl+B…) отримує шел.
+// Which keybindings the app keeps for itself even when the terminal has focus.
+// The command list is IN_TERMINAL in keybindings.ts; the shell gets the rest (Ctrl+W, Ctrl+B…).
 import { match } from "./keybindings";
 
 export function isAppShortcut(e: KeyboardEvent): boolean {

@@ -16,11 +16,11 @@ import { writeText } from "../editor/clipboard";
 import { problemCounts } from "../editor/problems";
 import ProblemsPanel from "./ProblemsPanel.vue";
 
-// Нижня панель: вкладки «Проблеми» і «Термінал» (з кількома терміналами всередині).
+// Bottom panel: the Problems and Terminal tabs (with several terminals inside).
 
 interface Term {
   key: number;
-  id: number | null; // id на боці Rust, null поки запускається
+  id: number | null; // id on the Rust side, null while starting
   title: string;
   term: Terminal;
   fit: FitAddon;
@@ -36,7 +36,7 @@ const terms = shallowRef<Term[]>([]);
 const active = ref<number | null>(null);
 let counter = 0;
 
-// ───── кольори: з теми Zed (terminal.*), інакше спокійна палітра під Warm Smoke ─────
+// ───── colors: from the Zed theme (terminal.*), otherwise a calm palette matching Warm Smoke ─────
 const WARM: ITheme = {
   background: "#2c2c2c",
   foreground: "#e6e6e6",
@@ -64,7 +64,7 @@ const WARM: ITheme = {
 const xtermTheme = computed<ITheme>(() => {
   const t = themes.shown;
   const c = t.colors;
-  // термінал живе на тій самій панелі, що й редактор: фон беремо той самий
+  // the terminal lives on the same panel as the editor: use the same background
   if (!c["terminal.background"] && !c["editor.background"]) return { ...WARM, background: themes.editorBackground };
   const a = (n: string) => c[`terminal.ansi.${n}`];
   return {
@@ -110,7 +110,7 @@ async function create() {
   term.loadAddon(fit);
   term.loadAddon(new WebLinksAddon((_e, uri) => openUrl(uri)));
 
-  // Ctrl+Shift+C / Ctrl+Shift+V — копіювати і вставити; гарячі клавіші програми не йдуть у шел
+  // Ctrl+Shift+C / Ctrl+Shift+V — copy and paste; app keybindings don't go to the shell
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== "keydown") return true;
     if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "c") {
@@ -132,7 +132,7 @@ async function create() {
   term.open(t.el!);
   fit.fit();
   t.resizeObs = new ResizeObserver(() => {
-    if (!t.el?.offsetParent) return; // схований
+    if (!t.el?.offsetParent) return; // hidden
     fit.fit();
   });
   t.resizeObs.observe(t.el!);
@@ -173,7 +173,7 @@ function close(key: number) {
   const rest = terms.value.filter((x) => x.key !== key);
   terms.value = rest;
   if (active.value === key) active.value = (rest[i] ?? rest[i - 1])?.key ?? null;
-  // закрили останній термінал — ховаємо панель, але лише якщо на ній саме термінал
+  // the last terminal was closed — hide the panel, but only if it is showing the terminal
   if (!rest.length && ui.panelView === "terminal") ui.panelOpen = false;
 }
 
@@ -186,9 +186,9 @@ function select(key: number) {
   });
 }
 
-// Відкрили панель — створити перший термінал або сфокусувати поточний.
-// «Новий термінал» (ui.newTerminal) теж відкриває панель: якщо вона була порожня,
-// перший термінал і є тим новим, другий не потрібен.
+// The panel was opened — create the first terminal or focus the current one.
+// "New terminal" (ui.newTerminal) opens the panel too: if it was empty,
+// the first terminal is the new one, no second one needed.
 watch(
   [() => ui.panelOpen, () => ui.newTerminal, () => ui.panelView],
   ([open, wanted, view], [, wantedBefore] = [false, ui.newTerminal, ui.panelView]) => {
@@ -200,7 +200,7 @@ watch(
   { immediate: true },
 );
 
-// відкрили іншу теку — вільні шели переходять туди (зайняті, де працює vim чи сервер, не чіпаємо)
+// another folder was opened — idle shells move there (busy ones running vim or a server are left alone)
 watch(
   () => ws.root,
   (root) => {
@@ -208,7 +208,7 @@ watch(
   },
 );
 
-// налаштування термінала — одразу в усіх відкритих
+// terminal settings apply to all open terminals at once
 watch(
   () => ({ ...settings.terminal }),
   (o) => {

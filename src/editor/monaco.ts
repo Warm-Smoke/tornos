@@ -1,4 +1,4 @@
-// Підключення Monaco: воркери для мов і тема Warm Smoke.
+// Monaco setup: language workers and the Warm Smoke theme.
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import JsonWorker from "monaco-editor/language/json/json.worker?worker";
@@ -28,8 +28,8 @@ self.MonacoEnvironment = {
   },
 };
 
-// Кольори редактора для вбудованої теми Warm Smoke (редактор лежить на плаваючій панелі #2c2c2c).
-// Кольори коду живуть окремо — editor/codeSchemes.ts; повну тему збирає stores/themes.ts.
+// Editor colors for the built-in Warm Smoke theme (the editor sits on the #2c2c2c floating panel).
+// Code colors live separately — editor/codeSchemes.ts; stores/themes.ts builds the full theme.
 export const WARM_SMOKE_EDITOR_COLORS: Record<string, string> = {
   "editor.background": "#2c2c2c",
   "editor.foreground": "#e6e6e6",

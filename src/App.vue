@@ -19,13 +19,13 @@ import CommandPalette from "./components/CommandPalette.vue";
 const ui = useUi();
 const ws = useWorkspace();
 const themes = useThemes();
-useGit(); // стежить за статусом з самого старту, щоб дерево одразу мало кольори
-// тека з минулого разу — ще до того, як змонтується термінал: він стартує вже в ній
+useGit(); // watches the status from the very start so the tree has colors right away
+// the folder from last time — before the terminal mounts, so it starts there
 if (settings.restoreFolder && ui.lastRoot && !ws.root) ws.root = ui.lastRoot;
 const commands = useCommands();
 const run = (id: string) => commands.find((c) => c.id === id)?.run();
 
-// ───── перетягування меж: бічна панель (по X) і термінал (по Y) ─────
+// ───── dragging the splits: sidebar (X) and terminal (Y) ─────
 const resizing = ref<"x" | "y" | null>(null);
 
 function drag(e: PointerEvent, axis: "x" | "y", onMove: (delta: number) => void) {
@@ -49,7 +49,7 @@ function dragSidebar(e: PointerEvent) {
   const startWidth = ui.sidebarHidden ? 0 : ui.sidebarWidth;
   drag(e, "x", (d) => {
     const w = startWidth + d;
-    // протягнули сильно вліво — ховаємо, як у VSCode
+    // dragged far to the left — hide it, like VS Code
     if (w < SIDEBAR.min - 80) {
       ui.sidebarHidden = true;
       return;
@@ -77,25 +77,25 @@ function resetSidebar() {
   ui.sidebarHidden = false;
 }
 
-// термінал створюємо при першому відкритті й далі тримаємо живим (v-show)
+// the terminal is created on first open and kept alive afterwards (v-show)
 const terminalEverOpened = ref(ui.panelOpen);
 watch(
   () => ui.panelOpen,
   (open) => open && (terminalEverOpened.value = true),
 );
 
-// ───── гарячі клавіші ─────
-// Ловимо на window у фазі захоплення: раніше за Monaco і xterm. Таблиця — editor/keybindings.ts.
+// ───── keybindings ─────
+// Caught on window in the capture phase: before Monaco and xterm. The table is editor/keybindings.ts.
 let chord: string | null = null;
 let chordTimer: number | undefined;
 
 function onKey(e: KeyboardEvent) {
-  if (recordingKeys.value) return; // у налаштуваннях записують нову комбінацію
+  if (recordingKeys.value) return; // a new combination is being recorded in settings
   const inTerminal = (e.target as HTMLElement | null)?.closest?.(".xterm") != null;
   const { result, combo } = match(e, chord, inTerminal);
 
   if (result.kind === "none") {
-    // перша частина акорду була, а друга не підійшла — акорд скасовано
+    // the first part of a chord matched, the second didn't — chord cancelled
     if (chord && combo) chord = null;
     return;
   }
@@ -111,14 +111,14 @@ function onKey(e: KeyboardEvent) {
   run(result.id);
 }
 
-// мова сторінки — для перевірки правопису й екранних читалок
+// page language — for spell checking and screen readers
 watch(
   () => settings.language,
   (lang) => (document.documentElement.lang = lang),
   { immediate: true },
 );
 
-// пам'ятаємо теку для наступного запуску
+// remember the folder for the next start
 watch(
   () => ws.root,
   (root) => root && (ui.lastRoot = root),
@@ -193,7 +193,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   box-sizing: border-box;
 }
 
-/* під своєю верхньою панеллю відступ зверху не потрібен */
+/* under our own title bar no top padding is needed */
 .layout.under-titlebar {
   padding-top: 0;
 }
@@ -209,7 +209,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   min-height: 0;
 }
 
-/* фони панелей можна задати окремо в налаштуваннях (--sidebar-bg, --editor-bg) */
+/* panel backgrounds can be set separately in settings (--sidebar-bg, --editor-bg) */
 .layout > :deep(.sidebar) {
   background-color: var(--sidebar-bg, var(--color-bg-nav));
 }
@@ -232,7 +232,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   flex: 0 0 auto;
 }
 
-/* поки тягнемо: курсор скрізь «↔/↕», а Monaco, xterm та інші не перехоплюють мишу */
+/* while dragging: the cursor is "↔/↕" everywhere and Monaco, xterm etc. don't grab the mouse */
 .layout.resizing-x {
   cursor: col-resize;
 }
@@ -250,7 +250,7 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey, true));
   pointer-events: auto;
 }
 
-/* ручки в проміжках між панелями: тонка смужка, видно при наведенні */
+/* handles in the gaps between panels: a thin strip, visible on hover */
 .splitter {
   position: relative;
   touch-action: none;

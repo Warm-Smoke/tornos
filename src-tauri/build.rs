@@ -1,7 +1,7 @@
 fn main() {
-    // Версія — у ../meta.json (tauri.conf.json посилається на нього). Cargo про цей файл не знає,
-    // тож кажемо стежити за ним, а версію передаємо змінною: змінилася — крейт перезбирається
-    // і generate_context! вшиває нову.
+    // The version is in ../meta.json (tauri.conf.json points to it). Cargo doesn't know about that file,
+    // so we tell it to watch it and pass the version as a variable: when it changes, the crate is
+    // rebuilt and generate_context! embeds the new one.
     println!("cargo:rerun-if-changed=../meta.json");
     let meta = std::fs::read_to_string("../meta.json").expect("read ../meta.json");
     let meta: serde_json::Value = serde_json::from_str(&meta).expect("parse ../meta.json");

@@ -1,4 +1,4 @@
-//! Швидке відкриття (список файлів) і пошук тексту по проєкту — на ядрі ripgrep.
+//! Quick open (file list) and project text search — on the ripgrep core.
 
 use grep_matcher::Matcher;
 use grep_regex::RegexMatcherBuilder;
@@ -9,7 +9,7 @@ use std::path::Path;
 
 const MAX_FILES: usize = 100_000;
 const MAX_MATCHES: usize = 5_000;
-/// Довгі рядки (мініфікований JS) обрізаємо в превʼю
+/// Long lines (minified JS) are cut in the preview
 const MAX_PREVIEW: usize = 300;
 
 fn walker(root: &Path) -> WalkBuilder {
@@ -20,7 +20,7 @@ fn walker(root: &Path) -> WalkBuilder {
     w
 }
 
-/// Усі файли проєкту відносно root, без того, що в .gitignore.
+/// All project files relative to root, minus what's in .gitignore.
 pub fn list_files(root: &Path) -> Vec<String> {
     walker(root)
         .build()
@@ -45,13 +45,13 @@ pub struct SearchOptions {
 
 #[derive(Serialize)]
 pub struct LineMatch {
-    /// з 1, як у Monaco
+    /// 1-based, as in Monaco
     line: u64,
-    /// стовпчики в UTF-16 (з 1), щоб Monaco виділив точно
+    /// columns in UTF-16 (1-based) so Monaco highlights exactly
     col: u32,
     len: u32,
     preview: String,
-    /// де в preview підсвітити (UTF-16)
+    /// what to highlight in the preview (UTF-16)
     #[serde(rename = "previewStart")]
     preview_start: u32,
 }
@@ -97,7 +97,7 @@ impl<M: Matcher> Sink for Collector<'_, M> {
             if !text.is_char_boundary(start) || !text.is_char_boundary(end) {
                 return true;
             }
-            // превʼю: трохи контексту зліва, решта рядка обрізана
+            // preview: a bit of context on the left, the rest of the line cut
             let mut from = start.saturating_sub(40);
             while !text.is_char_boundary(from) {
                 from -= 1;
@@ -146,7 +146,7 @@ pub fn search_text(root: &Path, opts: &SearchOptions) -> Result<SearchResult, St
         }
         let mut matches = Vec::new();
         let sink = Collector { matcher: &matcher, out: &mut matches, budget: &mut budget };
-        // нечитабельні файли просто пропускаємо
+        // unreadable files are simply skipped
         let _ = searcher.search_path(&matcher, entry.path(), sink);
         if !matches.is_empty() {
             files.push(FileMatches {
@@ -161,7 +161,7 @@ pub fn search_text(root: &Path, opts: &SearchOptions) -> Result<SearchResult, St
     Ok(SearchResult { files, total, truncated: budget == 0 })
 }
 
-/// Екранування для звичайного (не regex) пошуку.
+/// Escaping for plain (non-regex) search.
 fn regex_syntax_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -219,9 +219,9 @@ mod tests {
     fn finds_with_utf16_columns() {
         let root = project("find");
         let r = search_text(&root, &opts("hello(")).unwrap();
-        assert_eq!(r.total, 1, "дужка не має ламати звичайний пошук");
+        assert_eq!(r.total, 1, "a bracket must not break plain search");
         let m = &r.files[0].matches[0];
-        assert_eq!((m.line, m.col, m.len), (2, 11, 6)); // «// Привіт » = 10 UTF-16 одиниць
+        assert_eq!((m.line, m.col, m.len), (2, 11, 6)); // "// Привіт " = 10 UTF-16 units
         assert_eq!(r.files[0].rel, "src/a.ts");
 
         assert_eq!(search_text(&root, &opts("HELLO")).unwrap().total, 2);

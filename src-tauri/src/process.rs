@@ -1,11 +1,11 @@
-//! Запуск дочірніх процесів без вікна консолі.
-//! У Windows програма з GUI-підсистемою не має консолі, тож кожен консольний
-//! дочірній процес (git, npm, мовні сервери) відкривав би своє вікно.
+//! Starting child processes without a console window.
+//! On Windows a GUI-subsystem app has no console, so every console child
+//! process (git, npm, language servers) would open its own window.
 
 use std::ffi::OsStr;
 use std::process::Command;
 
-/// `Command::new`, що на Windows не відкриває вікно консолі
+/// `Command::new` that opens no console window on Windows
 pub fn command(program: impl AsRef<OsStr>) -> Command {
     #[allow(unused_mut)]
     let mut cmd = Command::new(program);

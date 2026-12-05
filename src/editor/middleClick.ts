@@ -1,6 +1,6 @@
-// WebKitGTK вставляє «первинне виділення» X11/Wayland на клік середньою кнопкою,
-// навіть якщо в системі це вимкнено. Блокуємо: і саму дію кнопки, і paste, що йде одразу за нею.
-// Середній клік як такий працює далі (напр. закрити вкладку через auxclick).
+// WebKitGTK pastes the X11/Wayland "primary selection" on a middle click,
+// even when the system has it turned off. Block it: both the button's default action and the paste right after.
+// The middle click itself still works (e.g. closing a tab through auxclick).
 let lastMiddle = 0;
 
 window.addEventListener(
@@ -8,7 +8,7 @@ window.addEventListener(
   (e) => {
     if (e.button === 1) {
       lastMiddle = performance.now();
-      e.preventDefault(); // заодно вимикає автопрокрутку
+      e.preventDefault(); // also turns off autoscroll
     }
   },
   true,

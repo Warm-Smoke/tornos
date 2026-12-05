@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
-// Іконок у реєстрі Zed немає: рисуємо літеру з м'яким відтінком, сталим для кожного id
+// The Zed registry has no icons: draw a letter with a soft tint, stable per id
 const props = defineProps<{ id: string; name: string; size?: number }>();
 
 const hue = computed(() => [...props.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7));

@@ -1,12 +1,12 @@
-//! Мовні сервери (LSP): запуск і міст stdio ↔ фронтенд.
-//! Самі LSP-фічі (підказки, переходи, діагностика) робить клієнт у Monaco.
+//! Language servers (LSP): starting them and the stdio ↔ frontend bridge.
+//! The LSP features themselves (completion, navigation, diagnostics) come from the client in Monaco.
 //!
-//! Звідки беруться сервери:
-//!   • таблиця `SERVERS` — відомі сервери з PATH; ті, що є в npm, за потреби ставимо самі
-//!     в `<дані>/servers/<id>` (як Zed);
-//!   • розширення Zed — `extension.wasm` каже, як поставити й запустити сервер (див. ext_host).
+//! Where servers come from:
+//!   • the `SERVERS` table — known servers from PATH; the ones available on npm are installed
+//!     on demand into `<data>/servers/<id>` (like Zed does);
+//!   • Zed extensions — `extension.wasm` says how to install and start the server (see ext_host).
 //!
-//! Фронтенд не може попросити запустити довільну програму — лише сервер за id з цих двох джерел.
+//! The frontend can't ask to run an arbitrary program — only a server by id from these two sources.
 
 use crate::ext_host::ExtensionHost;
 use crate::node::{self, Node};
@@ -26,11 +26,11 @@ pub struct ServerDef {
     pub name: &'static str,
     pub command: &'static str,
     pub args: &'static [&'static str],
-    /// id мов Monaco, файли яких отримує сервер
+    /// Monaco language ids whose files the server receives
     pub languages: &'static [&'static str],
-    /// як поставити, якщо нема в PATH
+    /// how to install it if it's not in PATH
     pub install: &'static str,
-    /// (пакет, bin) — тоді, якщо нема в PATH, ставимо з npm самі
+    /// (package, bin) — if not in PATH, we install it from npm ourselves
     pub npm: Option<(&'static str, &'static str)>,
 }
 
@@ -44,7 +44,7 @@ pub const SERVERS: &[ServerDef] = &[
         install: "rustup component add rust-analyzer",
         npm: None,
     },
-    // id «vtsls» — як у Zed: розширення (Vue…) додають налаштування саме для нього
+    // id "vtsls" — as in Zed: extensions (Vue…) add settings for exactly this id
     ServerDef {
         id: "vtsls",
         name: "TypeScript (vtsls)",
@@ -101,13 +101,13 @@ pub const SERVERS: &[ServerDef] = &[
     },
 ];
 
-/// Шукаємо програму в PATH самі: без зовнішніх залежностей і без запуску шелу.
+/// Looks a program up in PATH ourselves: no extra dependencies and no shell.
 pub(crate) fn which(cmd: &str) -> Option<String> {
     let path = std::env::var_os("PATH")?;
-    // cargo і rustup кладуть бінарники в ~/.cargo/bin, а програма з меню може не мати його в PATH
+    // cargo and rustup put binaries into ~/.cargo/bin, and an app started from the menu may not have it in PATH
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
     let extra = home.map(|h| std::path::Path::new(&h).join(".cargo").join("bin"));
-    // на Windows програми з розширеннями: rust-analyzer.exe, npm.cmd
+    // on Windows programs have extensions: rust-analyzer.exe, npm.cmd
     let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat", ""] } else { &[""] };
     std::env::split_paths(&path)
         .chain(extra)
@@ -121,22 +121,22 @@ pub(crate) fn which(cmd: &str) -> Option<String> {
 pub struct ServerInfo {
     id: String,
     name: String,
-    /// для таблиці — id мов Monaco; для розширень — назви мов Zed («Vue.js»), їх зводить фронтенд
+    /// for the table — Monaco language ids; for extensions — Zed language names ("Vue.js"), mapped by the frontend
     languages: Vec<String>,
-    /// назва мови → languageId для LSP (з розширень)
+    /// language name → LSP languageId (from extensions)
     language_ids: HashMap<String, String>,
     install: String,
-    /// де взяли: повний шлях, «npm» (поставимо самі) або «extension»; None — недоступний
+    /// where it comes from: full path, "npm" (we install it) or "extension"; None — unavailable
     path: Option<String>,
-    /// id розширення, якщо сервер з нього
+    /// extension id, if the server comes from one
     extension: Option<String>,
-    /// мови, які серверу додали розширення (vtsls + плагін Vue → «vue.js»); це й назва, і languageId
+    /// languages extensions added to this server (vtsls + the Vue plugin → "vue.js"); both the name and the languageId
     extra_languages: Vec<String>,
 }
 
-/// Теки, з якими працюють сервери
+/// Folders servers work with
 pub struct ServerDirs {
-    /// `<дані>/servers` — сервери з npm
+    /// `<data>/servers` — servers from npm
     pub servers: PathBuf,
 }
 
@@ -181,8 +181,8 @@ fn list_servers(host: &ExtensionHost, servers_dir: &Path) -> Vec<ServerInfo> {
     out
 }
 
-/// Мови з плагінів tsserver, які розширення додають у vtsls (`vtsls.tsserver.globalPlugins[].languages`).
-/// Файли цих мов теж треба відкривати у vtsls: типи в .vue рахує саме він, через плагін.
+/// Languages from tsserver plugins that extensions add to vtsls (`vtsls.tsserver.globalPlugins[].languages`).
+/// Files in these languages must be opened in vtsls too: it is vtsls that computes types in .vue, through the plugin.
 fn ts_plugin_languages(configs: &[Value]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for c in configs {
@@ -199,7 +199,7 @@ fn ts_plugin_languages(configs: &[Value]) -> Vec<String> {
 }
 
 
-/// Що запускати і з якими налаштуваннями
+/// What to start and with which settings
 struct Launch {
     program: PathBuf,
     args: Vec<String>,
@@ -208,7 +208,7 @@ struct Launch {
     config: Option<Value>,
 }
 
-/// Знайти (і за потреби поставити) сервер. Може йти довго: завантаження, npm.
+/// Find (and install if needed) a server. May take long: downloads, npm.
 fn resolve(server: &str, root: &str, host: &ExtensionHost, node: &Node, dirs: &Path, status: &dyn Fn(&str)) -> Result<Launch, String> {
     let parse = |r: Result<Option<String>, String>| -> Result<Option<Value>, String> {
         Ok(match r? {
@@ -254,7 +254,7 @@ fn resolve(server: &str, root: &str, host: &ExtensionHost, node: &Node, dirs: &P
         (launch, def.id.to_string())
     };
 
-    // що інші розширення додають цьому серверу (Vue → vtsls: плагін @vue/typescript-plugin)
+    // what other extensions add to this server (Vue → vtsls: the @vue/typescript-plugin plugin)
     let (init, config) = host.additional_for(&target, root);
     for v in init {
         merge(launch.init.get_or_insert_with(|| Value::Object(Default::default())), v);
@@ -265,7 +265,7 @@ fn resolve(server: &str, root: &str, host: &ExtensionHost, node: &Node, dirs: &P
     Ok(launch)
 }
 
-/// Злити JSON: об'єкти — рекурсивно, масиви — докупи, решта — перезаписати
+/// Merge JSON: objects recursively, arrays concatenated, everything else overwritten
 fn merge(into: &mut Value, from: Value) {
     match (into, from) {
         (Value::Object(a), Value::Object(b)) => {
@@ -283,10 +283,10 @@ fn merge(into: &mut Value, from: Value) {
     }
 }
 
-// ───── протокол: заголовки + JSON ─────
+// ───── protocol: headers + JSON ─────
 
-/// Читає одне повідомлення LSP: `Content-Length: N\r\n\r\n<N байт JSON>`.
-/// None — потік закрився.
+/// Reads one LSP message: `Content-Length: N\r\n\r\n<N bytes of JSON>`.
+/// None — the stream is closed.
 pub fn read_message(reader: &mut impl BufRead) -> std::io::Result<Option<String>> {
     let mut len: Option<usize> = None;
     let mut line = String::new();
@@ -300,7 +300,7 @@ pub fn read_message(reader: &mut impl BufRead) -> std::io::Result<Option<String>
             if len.is_some() {
                 break;
             }
-            continue; // зайві порожні рядки між повідомленнями
+            continue; // stray empty lines between messages
         }
         if let Some((k, v)) = l.split_once(':')
             && k.eq_ignore_ascii_case("content-length") {
@@ -318,7 +318,7 @@ pub fn frame(message: &str) -> Vec<u8> {
     out
 }
 
-// ───── процеси ─────
+// ───── processes ─────
 
 struct Running {
     stdin: ChildStdin,
@@ -343,7 +343,7 @@ impl Drop for LanguageServers {
 
 #[derive(Serialize, Clone)]
 pub struct Exited {
-    /// останні рядки stderr — щоб було видно, чому сервер впав
+    /// the last stderr lines — to show why the server died
     stderr: String,
 }
 
@@ -351,12 +351,12 @@ pub struct Exited {
 #[serde(rename_all = "camelCase")]
 pub struct Started {
     id: u32,
-    /// initializationOptions і налаштування (workspace/configuration) від розширень
+    /// initializationOptions and settings (workspace/configuration) from extensions
     initialization_options: Option<Value>,
     workspace_configuration: Option<Value>,
 }
 
-/// Стан встановлення сервера для рядка стану: подія `lsp-status` {server, status}
+/// Server installation state for the status bar: the `lsp-status` event {server, status}
 #[derive(Serialize, Clone)]
 pub struct InstallStatus {
     pub server: String,

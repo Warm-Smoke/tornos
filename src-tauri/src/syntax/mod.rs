@@ -1,4 +1,4 @@
-//! Підсвітка синтаксису на tree-sitter: вшиті мови + мови з розширень Zed.
+//! Syntax highlighting on tree-sitter: bundled languages + languages from Zed extensions.
 
 mod builtin;
 mod highlight;
@@ -15,7 +15,7 @@ use tauri::ipc::Response;
 use tauri::State;
 use tree_sitter::{wasmtime::Engine, Parser, WasmStore};
 
-/// Файли, більші за це, не підсвічуємо: Monaco лишить свою просту підсвітку.
+/// Files larger than this aren't highlighted: Monaco keeps its simple highlighting.
 const MAX_FILE: usize = 4 * 1024 * 1024;
 
 #[derive(Default)]
@@ -26,7 +26,7 @@ pub struct Registry {
 impl Registry {
     pub fn by_name(&self, name: &str) -> Option<Arc<LanguageDef>> {
         let langs = self.languages.read().unwrap();
-        // розширення можуть перекрити вшиту мову, тому шукаємо з кінця
+        // extensions may override a bundled language, so search from the end
         langs.iter().rev().find(|l| l.answers_to(name)).cloned()
     }
 
@@ -45,11 +45,11 @@ impl Registry {
 
 pub struct Syntax {
     registry: Registry,
-    /// сховища wasm посилаються на рушій: тримаємо його живим разом із ними
+    /// wasm stores refer to the engine: keep it alive together with them
     _engine: Engine,
-    /// парсер з власним wasm-сховищем, щоб розбирати і вшиті, і wasm-граматики
+    /// a parser with its own wasm store, to parse both bundled and wasm grammars
     parser: Mutex<Parser>,
-    /// сховище, через яке вантажимо граматики розширень
+    /// the store used to load extension grammars
     loader: Mutex<WasmStore>,
     extensions_dir: PathBuf,
     errors: Mutex<Vec<String>>,
@@ -73,7 +73,7 @@ impl Syntax {
         Ok(syntax)
     }
 
-    /// Перечитує вшиті мови й усі розширення з диска.
+    /// Rereads the bundled languages and all extensions from disk.
     pub fn reload(&self) {
         let mut langs = Vec::new();
         let mut errors = Vec::new();
@@ -108,7 +108,7 @@ impl Syntax {
         *self.errors.lock().unwrap() = errors;
     }
 
-    /// Семантичні токени Monaco для файлу або None, якщо мова невідома.
+    /// Monaco semantic tokens for a file, or None if the language is unknown.
     pub fn highlight(&self, path: &str, text: &str) -> Option<Vec<u32>> {
         if text.len() > MAX_FILE {
             return None;
@@ -137,7 +137,7 @@ impl Syntax {
     }
 }
 
-// ───── команди для фронтенду ─────
+// ───── commands for the frontend ─────
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -159,8 +159,8 @@ pub fn syntax_info(syntax: State<'_, Arc<Syntax>>) -> SyntaxInfo {
     syntax.info()
 }
 
-/// Відповідь — сирі байти (u32 little-endian), щоб не ганяти великі масиви через JSON.
-/// Порожня відповідь = мова невідома.
+/// The response is raw bytes (u32 little-endian), to avoid pushing big arrays through JSON.
+/// An empty response = unknown language.
 #[tauri::command]
 pub async fn highlight(syntax: State<'_, Arc<Syntax>>, path: String, text: String) -> Result<Response, String> {
     let syntax = syntax.inner().clone();
@@ -176,7 +176,7 @@ mod tests {
     use super::*;
 
     fn syntax() -> Syntax {
-        // папка розширень для тестів: TORNOS_TEST_EXT або порожня
+        // extensions folder for tests: TORNOS_TEST_EXT or an empty one
         let dir = std::env::var("TORNOS_TEST_EXT").map(PathBuf::from).unwrap_or_default();
         Syntax::new(dir).unwrap()
     }
@@ -209,7 +209,7 @@ mod tests {
         assert!(syntax().highlight("a.unknownext", "x").is_none());
     }
 
-    /// cargo test -- --ignored з TORNOS_TEST_EXT=<папка з розпакованим vue>
+    /// cargo test -- --ignored with TORNOS_TEST_EXT=<folder with unpacked vue>
     #[test]
     #[ignore]
     fn vue_from_zed_extension() {
@@ -220,7 +220,7 @@ mod tests {
         let ty = |n: &str| tokens::LEGEND.iter().position(|l| *l == n).unwrap() as u32;
         let types: Vec<u32> = t.chunks(5).map(|c| c[3]).collect();
         assert!(types.contains(&ty("tag")), "{types:?}");
-        assert!(types.contains(&ty("keyword")), "немає ключових слів з TS-вставки: {types:?}");
+        assert!(types.contains(&ty("keyword")), "no keywords from the TS injection: {types:?}");
         assert!(types.contains(&ty("builtin")) || types.contains(&ty("type")), "{types:?}");
     }
 }

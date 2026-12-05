@@ -20,7 +20,7 @@ const abs = (f: FileStatus) => `${git.repoRoot}/${f.path}`;
 
 function openDiff(f: FileStatus, staged: boolean) {
   if (!git.repoRoot) return;
-  // нові файли нема з чим порівнювати — просто відкриваємо
+  // new files have nothing to compare with — just open them
   if (!staged && f.worktree === "?") ws.openFile(abs(f));
   else ws.openDiff(abs(f), git.repoRoot, f.path, staged);
 }

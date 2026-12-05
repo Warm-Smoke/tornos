@@ -22,13 +22,13 @@ pub fn run() {
         .manage(terminal::Terminals::default())
         .manage(lsp::LanguageServers::default())
         .setup(|app| {
-            // ~/.local/share/org.warmsmoke.tornos/extensions на Linux
+            // ~/.local/share/org.warmsmoke.tornos/extensions on Linux
             let data = app.path().app_data_dir()?;
             let extensions = data.join("extensions");
             let syntax = syntax::Syntax::new(extensions.clone())?;
             app.manage(Arc::new(syntax));
 
-            // Node.js для серверів з npm і для розширень Zed
+            // Node.js for npm-based servers and for Zed extensions
             let node = Arc::new(node::Node::new(data.join("node")));
             let handle = app.handle().clone();
             let status: ext_host::StatusFn = Arc::new(move |server, status| {
@@ -76,7 +76,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    /// Версія програми (Tauri) береться з ../meta.json і оновлюється разом із ним
+    /// The app version (Tauri) comes from ../meta.json and updates together with it
     #[test]
     fn version_from_meta_json() {
         let meta: serde_json::Value = serde_json::from_str(include_str!("../../meta.json")).unwrap();

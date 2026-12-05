@@ -41,7 +41,7 @@ watch(() => (ws.root ? ws.dirVersion[ws.root] : 0), load);
 
 const creatingAtRoot = computed(() => ws.creating && ws.creating.dir === ws.root);
 
-// ───── контекстне меню ─────
+// ───── context menu ─────
 const menu = ref<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
 function openMenu(e: MouseEvent, entry: Entry | null) {

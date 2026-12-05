@@ -1,4 +1,4 @@
-// Підсвітка від tree-sitter (Rust) → семантичні токени Monaco.
+// Highlighting from tree-sitter (Rust) → Monaco semantic tokens.
 import { invoke } from "@tauri-apps/api/core";
 import { reactive } from "vue";
 import { monaco } from "./monaco";
@@ -16,7 +16,7 @@ export interface SyntaxInfo {
   errors: string[];
 }
 
-/** Що зараз уміє підсвічувати Rust. */
+/** What the Rust side can highlight right now. */
 export const syntaxState = reactive({
   languages: [] as LanguageInfo[],
   errors: [] as string[],
@@ -24,7 +24,7 @@ export const syntaxState = reactive({
 
 const changed = new monaco.Emitter<void>();
 
-/** Мови, яких Monaco не знає (Vue…), реєструємо, щоб файл не був «plaintext». */
+/** Languages Monaco doesn't know (Vue…) get registered so the file isn't "plaintext". */
 function registerMissingLanguages(languages: LanguageInfo[]) {
   const known = new Set(
     monaco.languages.getLanguages().flatMap((l) => [...(l.extensions ?? []), ...(l.filenames ?? [])]),
@@ -35,7 +35,7 @@ function registerMissingLanguages(languages: LanguageInfo[]) {
     const id = lang.name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
     monaco.languages.register({ id, aliases: [lang.name], extensions: exts.map((s) => `.${s}`) });
   }
-  // відкриті файли з тепер уже відомою мовою
+  // open files whose language is now known
   for (const model of monaco.editor.getModels()) {
     if (model.getLanguageId() !== "plaintext") continue;
     const id = monaco.languages.getLanguages().find((l) =>
@@ -45,7 +45,7 @@ function registerMissingLanguages(languages: LanguageInfo[]) {
   }
 }
 
-/** Оновити все після зміни набору мов (встановили чи видалили розширення). */
+/** Refresh everything after the set of languages changed (an extension was installed or removed). */
 export function applySyntaxInfo(info: SyntaxInfo) {
   syntaxState.languages = info.languages;
   syntaxState.errors = info.errors;
@@ -62,7 +62,7 @@ export async function initSyntax() {
     getLegend: () => ({ tokenTypes: info.legend, tokenModifiers: [] }),
     async provideDocumentSemanticTokens(model) {
       const buf = await invoke<ArrayBuffer>("highlight", { path: model.uri.path, text: model.getValue() });
-      // порожньо = мова невідома, лишається проста підсвітка Monaco
+      // empty = unknown language, Monaco's simple highlighting stays
       return buf.byteLength ? { data: new Uint32Array(buf) } : null;
     },
     releaseDocumentSemanticTokens() {},

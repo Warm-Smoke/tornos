@@ -6,7 +6,7 @@
   height: 100%;
 }
 
-/* Токени самого Tornos (не кіта). Теми Zed їх перевизначають — див. stores/themes.ts */
+/* Tornos's own tokens (not the kit's). Zed themes override them — see stores/themes.ts */
 :root {
   --git-modified: #e6d3a3;
   --git-added: #b5c99a;
@@ -16,7 +16,7 @@
   --link: #a9c4d6;
 }
 
-/* Налаштування → Вигляд → Анімації: вимкнено */
+/* Settings → Appearance → Animations: off */
 .no-motion *,
 .no-motion *::before,
 .no-motion *::after {
@@ -25,8 +25,8 @@
   transition-duration: 0.001ms !important;
 }
 
-/* WebKitGTK малює рідні елементи (скролбари, вибір кольору) темою GTK —
-   кажемо, що сторінка темна (або світла, якщо така тема). Випадні списки — components/SelectBox.vue */
+/* WebKitGTK draws native controls (scrollbars, the color picker) with the GTK theme —
+   tell it the page is dark (or light, for a light theme). Dropdowns — components/SelectBox.vue */
 :root {
   color-scheme: dark;
 }

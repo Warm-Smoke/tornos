@@ -1,6 +1,6 @@
-// Переклад інтерфейсу. Ключ — сам український текст (як gettext): код лишається читабельним,
-// а для англійської є словник EN. Немає перекладу — показуємо українське.
-// t() читає reactive settings.language, тож шаблони перемальовуються при зміні мови.
+// UI translation. The key is the Ukrainian text itself (like gettext): the code stays readable,
+// and English has the EN dictionary. No translation — the Ukrainian text is shown.
+// t() reads the reactive settings.language, so templates rerender when the language changes.
 import { settings } from "./settings";
 import { EN } from "./i18n.en";
 
@@ -11,8 +11,8 @@ export function t(text: string, params?: Record<string, string | number>): strin
 }
 
 /**
- * Множина: plural(n, ["файл", "файли", "файлів"], ["file", "files"]).
- * Українська має три форми (1 файл, 2 файли, 5 файлів), англійська — дві.
+ * Plurals: plural(n, ["файл", "файли", "файлів"], ["file", "files"]).
+ * Ukrainian has three forms (1 файл, 2 файли, 5 файлів), English has two.
  */
 export function plural(n: number, uk: [string, string, string], en: [string, string]): string {
   if (settings.language === "en") return n === 1 ? en[0] : en[1];

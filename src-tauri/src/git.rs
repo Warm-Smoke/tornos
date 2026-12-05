@@ -1,5 +1,5 @@
-//! Git через звичайний `git` з PATH: статус, стейдж, коміт, pull/push, вміст файлу з HEAD.
-//! Так поводиться той самий git, що й у терміналі: хуки, конфіг, ssh-ключі — все його.
+//! Git through the regular `git` from PATH: status, staging, commit, pull/push, file contents from HEAD.
+//! It behaves exactly like git in the terminal: hooks, config, ssh keys — all its own.
 
 use serde::Serialize;
 use std::path::Path;
@@ -10,7 +10,7 @@ fn git(root: &str, args: &[&str]) -> Result<Output, String> {
         .arg("-C")
         .arg(root)
         .args(args)
-        // без інтерактивних запитів пароля: інакше команда зависне
+        // no interactive password prompts: otherwise the command would hang
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("LC_ALL", "C")
         .output()
@@ -29,22 +29,22 @@ fn git_ok(root: &str, args: &[&str]) -> Result<String, String> {
 
 #[derive(Serialize, Debug, PartialEq)]
 pub struct FileStatus {
-    /// відносно кореня репозиторію
+    /// relative to the repository root
     path: String,
-    /// стан в індексі (staged): ' ', M, A, D, R, C, U, ?
+    /// state in the index (staged): ' ', M, A, D, R, C, U, ?
     index: char,
-    /// стан у робочій теці: ' ', M, D, ?, U
+    /// state in the working tree: ' ', M, D, ?, U
     worktree: char,
-    /// для перейменувань — звідки
+    /// for renames — where from
     #[serde(skip_serializing_if = "Option::is_none")]
     from: Option<String>,
 }
 
 #[derive(Serialize, Debug)]
 pub struct GitStatus {
-    /// false — тека не в git
+    /// false — the folder is not in git
     repo: bool,
-    /// корінь репозиторію (може бути вище відкритої теки)
+    /// repository root (may be above the opened folder)
     root: Option<String>,
     branch: Option<String>,
     upstream: Option<String>,
@@ -53,7 +53,7 @@ pub struct GitStatus {
     files: Vec<FileStatus>,
 }
 
-/// Розбір `git status --porcelain=v1 -z -b`.
+/// Parses `git status --porcelain=v1 -z -b`.
 fn parse_status(raw: &str) -> (Option<String>, Option<String>, u32, u32, Vec<FileStatus>) {
     let mut parts = raw.split('\0').filter(|s| !s.is_empty());
     let (mut branch, mut upstream, mut ahead, mut behind) = (None, None, 0, 0);
@@ -61,7 +61,7 @@ fn parse_status(raw: &str) -> (Option<String>, Option<String>, u32, u32, Vec<Fil
 
     while let Some(entry) = parts.next() {
         if let Some(head) = entry.strip_prefix("## ") {
-            // "main...origin/main [ahead 1, behind 2]" або "No commits yet on main"
+            // "main...origin/main [ahead 1, behind 2]" or "No commits yet on main"
             let (names, counts) = head.split_once(" [").unwrap_or((head, ""));
             let names = names.strip_prefix("No commits yet on ").unwrap_or(names);
             let (b, u) = names.split_once("...").map_or((names, None), |(b, u)| (b, Some(u)));
@@ -83,7 +83,7 @@ fn parse_status(raw: &str) -> (Option<String>, Option<String>, u32, u32, Vec<Fil
         let index = chars.next().unwrap_or(' ');
         let worktree = chars.next().unwrap_or(' ');
         let path = entry[3..].to_string();
-        // у перейменувань наступний шматок — старий шлях
+        // for renames the next chunk is the old path
         let from = if index == 'R' || index == 'C' { parts.next().map(str::to_string) } else { None };
         files.push(FileStatus { path, index, worktree, from });
     }
@@ -107,7 +107,7 @@ pub async fn git_status(root: String) -> Result<GitStatus, String> {
     tauri::async_runtime::spawn_blocking(move || status(&root)).await.map_err(|e| e.to_string())?
 }
 
-/// Вміст файлу в HEAD (`staged = false`) або в індексі (`staged = true`). Порожньо, якщо файлу там нема.
+/// File contents in HEAD (`staged = false`) or in the index (`staged = true`). Empty if the file isn't there.
 #[tauri::command]
 pub async fn git_show(root: String, path: String, staged: bool) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -118,11 +118,11 @@ pub async fn git_show(root: String, path: String, staged: bool) -> Result<String
     .map_err(|e| e.to_string())?
 }
 
-/// stage / unstage / discard / commit / pull / push / init — усе, що змінює репозиторій.
+/// stage / unstage / discard / commit / pull / push / init — everything that changes the repository.
 #[tauri::command]
 pub async fn git_run(root: String, action: String, paths: Vec<String>, message: Option<String>) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        // шляхи завжди після «--», щоб назва файлу не стала опцією
+        // paths always go after "--" so a file name can't become an option
         let with_paths = |base: &[&str]| -> Vec<String> {
             let mut v: Vec<String> = base.iter().map(|s| s.to_string()).collect();
             v.push("--".into());
@@ -132,7 +132,7 @@ pub async fn git_run(root: String, action: String, paths: Vec<String>, message: 
         let args: Vec<String> = match action.as_str() {
             "stage" => with_paths(&["add", "-A"]),
             "unstage" => with_paths(&["restore", "--staged"]),
-            // відкидає зміни у робочій теці — UI питає підтвердження
+            // discards working tree changes — the UI asks for confirmation
             "discard" => with_paths(&["restore", "--worktree"]),
             "commit" => {
                 let msg = message.filter(|m| !m.trim().is_empty()).ok_or("empty commit message")?;
@@ -153,12 +153,12 @@ pub async fn git_run(root: String, action: String, paths: Vec<String>, message: 
     .map_err(|e| e.to_string())?
 }
 
-/// Видалити нові (untracked) файли — для «відкинути» на файлі, якого ще нема в git.
+/// Delete new (untracked) files — for "discard" on a file that isn't in git yet.
 #[tauri::command]
 pub async fn git_delete_untracked(root: String, paths: Vec<String>) -> Result<(), String> {
     for p in &paths {
         let full = Path::new(&root).join(p);
-        // тільки всередині репозиторію
+        // only inside the repository
         if !full.starts_with(&root) || p.split('/').any(|c| c == "..") {
             return Err(format!("invalid path: {p}"));
         }
@@ -204,7 +204,7 @@ mod tests {
         git_ok(&root, &["config", "user.name", "t"]).unwrap();
         std::fs::write(dir.join("sub/a.txt"), "1\n").unwrap();
 
-        // статус з підпапки бачить корінь репозиторію
+        // status from a subfolder sees the repository root
         let s = status(&dir.join("sub").to_string_lossy()).unwrap();
         assert!(s.repo);
         assert_eq!(s.files[0].path, "sub/a.txt");
@@ -215,7 +215,7 @@ mod tests {
         run("stage", vec!["sub/a.txt".into()], None).unwrap();
         assert_eq!(status(&root).unwrap().files[0].index, 'A');
         assert!(run("commit", vec![], Some(" ".into())).is_err());
-        run("commit", vec![], Some("перший".into())).unwrap();
+        run("commit", vec![], Some("first".into())).unwrap();
         assert!(status(&root).unwrap().files.is_empty());
 
         std::fs::write(dir.join("sub/a.txt"), "2\n").unwrap();

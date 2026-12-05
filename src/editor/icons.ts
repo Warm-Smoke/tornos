@@ -1,8 +1,8 @@
-// Іконки файлів і папок з Material Icon Theme (MIT): та сама логіка вибору, що й у VSCode.
+// File and folder icons from Material Icon Theme (MIT): the same matching logic as in VS Code.
 import manifest from "material-icon-theme/dist/material-icons.json";
 import { monaco } from "./monaco";
 
-// усі svg як URL; Vite копіює їх у збірку
+// all svgs as URLs; Vite copies them into the build
 const svgs = import.meta.glob("../../node_modules/material-icon-theme/icons/*.svg", {
   query: "?url",
   import: "default",
@@ -27,14 +27,14 @@ const m = manifest as unknown as {
   iconDefinitions: Record<string, { iconPath: string }>;
 };
 
-/** id іконки з маніфесту → URL svg */
+/** icon id from the manifest → svg URL */
 function url(iconId: string | undefined) {
   if (!iconId) return undefined;
   const file = m.iconDefinitions[iconId]?.iconPath;
   return file ? urlByIcon.get(file.slice(file.lastIndexOf("/") + 1, -4)) : undefined;
 }
 
-/** мова Monaco за розширенням — для файлів, які маніфест знає лише через languageIds (ts, rs…) */
+/** Monaco language by extension — for files the manifest knows only through languageIds (ts, rs…) */
 function languageIdFor(name: string) {
   const lower = name.toLowerCase();
   return monaco.languages
@@ -51,7 +51,7 @@ export function fileIcon(name: string): string {
   const lower = name.toLowerCase();
   let icon = url(m.fileNames[lower]);
 
-  // "a.test.ts" → пробуємо "test.ts", потім "ts"
+  // "a.test.ts" → try "test.ts", then "ts"
   for (let i = lower.indexOf("."); !icon && i >= 0; i = lower.indexOf(".", i + 1)) {
     icon = url(m.fileExtensions[lower.slice(i + 1)]);
   }
@@ -72,7 +72,7 @@ export function folderIcon(name: string, open: boolean): string {
   );
 }
 
-/** Після встановлення мови з розширення файли можуть отримати кращу іконку. */
+/** After a language is installed from an extension, files may get a better icon. */
 export function clearIconCache() {
   cache.clear();
 }

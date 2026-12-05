@@ -32,22 +32,22 @@ const section = computed({
   set: (v) => (ws.settingsSection = v),
 });
 
-// ───── скидання окремих полів ─────
+// ───── resetting single fields ─────
 type Group = "appearance" | "editor" | "terminal" | "files";
 const isModified = (g: Group, k: string) =>
   JSON.stringify((settings[g] as Record<string, unknown>)[k]) !== JSON.stringify((DEFAULTS[g] as Record<string, unknown>)[k]);
 const reset = (g: Group, k: string) => ((settings[g] as Record<string, unknown>)[k] = structuredClone((DEFAULTS[g] as Record<string, unknown>)[k]));
 
-// ───── кольори фону: показуємо реальний колір, навіть якщо він від теми ─────
+// ───── background colors: show the real color, even if it comes from the theme ─────
 const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 function toHex(color: string) {
-  // <input type=color> розуміє лише #rrggbb
+  // <input type=color> only understands #rrggbb
   const m = color.match(/^#([0-9a-f]{6})/i) ?? color.match(/^#([0-9a-f]{3})$/i);
   if (!m) return "#2c2c2c";
   return m[1].length === 3 ? `#${[...m[1]].map((c) => c + c).join("")}` : `#${m[1]}`;
 }
 const backgrounds = computed(() => {
-  // залежність від теми, щоб перерахувати після її зміни
+  // depends on the theme, to recompute after it changes
   void themes.shown;
   const a = settings.appearance;
   return [
@@ -57,14 +57,14 @@ const backgrounds = computed(() => {
   ];
 });
 
-// ───── прев'ю кольорів коду ─────
+// ───── code colors preview ─────
 const previewScheme = computed(() => {
   const s = schemeById(settings.appearance.codeColors);
   return { tokens: s?.tokens ?? themes.shown.tokens, foreground: s?.foreground };
 });
 const SAMPLE: [string, string][][] = [
   [["keyword", "fn "], ["function", "greet"], ["punctuation", "("], ["parameter", "name"], ["punctuation", ": "], ["type", "&str"], ["punctuation", ") {"]],
-  [["comment", "    // привітання"]],
+  [["comment", "    // greeting"]],
   [["keyword", "    let "], ["variable", "n"], ["operator", " = "], ["number", "42"], ["punctuation", ";"]],
   [["macro", "    println!"], ["punctuation", "("], ["string", '"Hello, {}!'], ["escape", "\\n"], ["string", '"'], ["punctuation", ", "], ["variable", "name"], ["punctuation", ");"]],
   [["punctuation", "}"]],
@@ -78,7 +78,7 @@ const styleOf = (token: string) => {
   };
 };
 
-// ───── варіанти для випадних списків ─────
+// ───── dropdown options ─────
 const themeOptions = computed<SelectOption<string>[]>(() =>
   themes.all.map((th) => ({ value: th.id, label: th.name, detail: th.source === "built-in" ? t("вбудована") : th.source })),
 );
@@ -117,7 +117,7 @@ function moreThemes() {
     </nav>
 
     <div class="content">
-      <!-- ───── Загальні ───── -->
+      <!-- ───── General ───── -->
       <section v-if="section === 'general'">
         <h3>{{ t("Загальні") }}</h3>
         <SettingRow :label="t('Мова інтерфейсу')" hint="Language">
@@ -150,7 +150,7 @@ function moreThemes() {
         </SettingRow>
       </section>
 
-      <!-- ───── Вигляд ───── -->
+      <!-- ───── Appearance ───── -->
       <section v-else-if="section === 'appearance'">
         <h3>{{ t("Вигляд") }}</h3>
         <SettingRow :label="t('Тема інтерфейсу')" :hint="t('Кольори панелей і редактора. Більше тем — у розширеннях Zed')" :modified="isModified('appearance', 'theme')" @reset="reset('appearance', 'theme')">
@@ -190,7 +190,7 @@ function moreThemes() {
         </SettingRow>
       </section>
 
-      <!-- ───── Редактор ───── -->
+      <!-- ───── Editor ───── -->
       <section v-else-if="section === 'editor'">
         <h3>{{ t("Редактор") }}</h3>
         <SettingRow :label="t('Шрифт')" :hint="t('Назви через кому, як у CSS. Порожньо — шрифт з кіта')" :modified="isModified('editor', 'fontFamily')" @reset="reset('editor', 'fontFamily')">
@@ -246,7 +246,7 @@ function moreThemes() {
         </SettingRow>
       </section>
 
-      <!-- ───── Термінал ───── -->
+      <!-- ───── Terminal ───── -->
       <section v-else-if="section === 'terminal'">
         <h3>{{ t("Термінал") }}</h3>
         <SettingRow :label="t('Шел')" :hint="t('Береться зі змінної $SHELL, як у звичайному терміналі')">
@@ -263,7 +263,7 @@ function moreThemes() {
         </SettingRow>
       </section>
 
-      <!-- ───── Гарячі клавіші ───── -->
+      <!-- ───── Keybindings ───── -->
       <section v-else-if="section === 'keys'">
         <h3>{{ t("Гарячі клавіші") }}</h3>
         <p class="muted intro">
@@ -272,7 +272,7 @@ function moreThemes() {
         <KeybindingsEditor />
       </section>
 
-      <!-- ───── Про програму ───── -->
+      <!-- ───── About ───── -->
       <section v-else-if="section === 'about'">
         <h3>{{ t("Про програму") }}</h3>
         <AboutSection />

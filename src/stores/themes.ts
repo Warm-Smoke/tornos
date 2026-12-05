@@ -1,9 +1,9 @@
-// Теми: вбудована Warm Smoke + теми з розширень Zed.
-// Що бачить користувач, складається з трьох частин:
-//   тема інтерфейсу (кольори панелей, редактора)  — settings.appearance.theme
-//   кольори коду (токени)                         — settings.appearance.codeColors
-//   власні фони, тінь панелей, масштаб            — settings.appearance.*
-// Monaco отримує одну тему «tornos», кіт Floating Material — CSS-змінні на <html>.
+// Themes: the built-in Warm Smoke + themes from Zed extensions.
+// What the user sees is made of three parts:
+//   UI theme (panel and editor colors)   — settings.appearance.theme
+//   code colors (tokens)                 — settings.appearance.codeColors
+//   custom backgrounds, scale            — settings.appearance.*
+// Monaco gets one theme "tornos", the Floating Material kit gets CSS variables on <html>.
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
@@ -36,7 +36,7 @@ const BUILTIN: Theme = {
   tokens: CODE_SCHEMES[0].tokens,
 };
 
-/** "#rgb" / "#rrggbbaa" → "rrggbb" для правил Monaco (там без альфи і без #) */
+/** "#rgb" / "#rrggbbaa" → "rrggbb" for Monaco rules (no alpha and no # there) */
 const hex6 = (c?: string | null) => {
   if (!c) return undefined;
   let h = c.replace("#", "");
@@ -44,7 +44,7 @@ const hex6 = (c?: string | null) => {
   return h.slice(0, 6);
 };
 
-/** Повний колір для Monaco: "#rrggbb" або "#rrggbbaa" */
+/** A full color for Monaco: "#rrggbb" or "#rrggbbaa" */
 const full = (c?: string | null) => {
   if (!c) return undefined;
   const h = c.replace("#", "");
@@ -93,7 +93,7 @@ function monacoTheme(t: Theme): monaco.editor.IStandaloneThemeData {
   const colors = editorColors(t);
   if (scheme?.foreground) colors["editor.foreground"] = scheme.foreground;
 
-  // власний фон редактора: і сам редактор, і поля навколо
+  // custom editor background: both the editor and the margins around it
   const bg = settings.appearance.editorBackground;
   if (bg) {
     for (const k of ["editor.background", "editorGutter.background", "minimap.background"]) colors[k] = bg;
@@ -111,7 +111,7 @@ function monacoTheme(t: Theme): monaco.editor.IStandaloneThemeData {
   };
 }
 
-/** Токени кіта, які тема перевизначає: токен → ключі Zed по черзі */
+/** Kit tokens a theme overrides: token → Zed keys in order */
 const KIT_VARS: Record<string, string[]> = {
   "--color-bg-deep": ["background"],
   "--color-bg-nav": ["editor.background", "panel.background"],
@@ -135,7 +135,7 @@ const KIT_VARS: Record<string, string[]> = {
   "--link": ["text.accent", "link_text.hover"],
 };
 
-/** Змінні, якими керують налаштування (а не тема) */
+/** Variables controlled by settings (not the theme) */
 const SETTING_VARS = ["--float-glow", "--sidebar-bg", "--editor-bg"];
 
 function applyCss(t: Theme) {
@@ -152,13 +152,13 @@ function applyCss(t: Theme) {
   }
 
   const a = settings.appearance;
-  // панелі без світіння: редактор має бути охайним
+  // panels without glow: the editor should look tidy
   style.setProperty("--float-glow", "none");
   if (a.appBackground) style.setProperty("--color-bg-deep", a.appBackground);
   if (a.sidebarBackground) style.setProperty("--sidebar-bg", a.sidebarBackground);
   if (a.editorBackground) style.setProperty("--editor-bg", a.editorBackground);
 
-  // масштаб: кіт у rem, тож досить шрифту <html>
+  // scale: the kit is in rem, so the <html> font size is enough
   style.fontSize = a.uiScale === 100 ? "" : `${a.uiScale}%`;
   root.classList.toggle("no-motion", !a.animations);
 }
@@ -166,7 +166,7 @@ function applyCss(t: Theme) {
 export const useThemes = defineStore("themes", () => {
   const fromExtensions = ref<Theme[]>([]);
   const errors = ref<string[]>([]);
-  /** що зараз на екрані: може бути попередній перегляд у палітрі, ще не збережений */
+  /** what's on screen now: may be a palette preview that isn't saved yet */
   const previewId = ref<string | null>(null);
 
   const all = computed(() => [BUILTIN, ...fromExtensions.value]);
@@ -176,7 +176,7 @@ export const useThemes = defineStore("themes", () => {
     return all.value.find((t) => t.id === id) ?? BUILTIN;
   });
 
-  /** Фон редактора, який зараз реально видно (для термінала) */
+  /** The editor background actually visible right now (for the terminal) */
   const editorBackground = computed(
     () => settings.appearance.editorBackground ?? shown.value.colors["editor.background"] ?? WARM_SMOKE_EDITOR_COLORS["editor.background"],
   );
@@ -207,7 +207,7 @@ export const useThemes = defineStore("themes", () => {
     }
   }
 
-  // будь-яка зміна теми, схеми, фонів, тіні — перемалювати
+  // any change of theme, scheme or backgrounds — repaint
   watch([shown, () => ({ ...settings.appearance })], render, { immediate: true });
 
   return { all, currentId, shown, editorBackground, errors, load, apply, preview };

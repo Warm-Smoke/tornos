@@ -1,24 +1,24 @@
-//! Мова для підсвітки: граматика tree-sitter + запити highlights/injections.
+//! A language for highlighting: a tree-sitter grammar + highlights/injections queries.
 
 use super::tokens::token_id;
 use tree_sitter::{Language, Query};
 
 pub struct LanguageDef {
-    /// Назва для людей і для ін'єкцій: "Vue.js", "TypeScript"
+    /// Name for people and for injections: "Vue.js", "TypeScript"
     pub name: String,
-    /// Інші імена в нижньому регістрі: назва граматики, мова в ```fence, "ts"…
+    /// Other lowercase names: grammar name, language in a ```fence, "ts"…
     pub aliases: Vec<String>,
-    /// Розширення без крапки ("vue") або повні імена файлів ("Dockerfile")
+    /// Extensions without the dot ("vue") or full file names ("Dockerfile")
     pub suffixes: Vec<String>,
     pub language: Language,
     pub highlights: Option<Query>,
     pub injections: Option<Query>,
-    /// індекс захоплення в highlights → id токена (0 = не фарбувати)
+    /// capture index in highlights → token id (0 = don't paint)
     pub capture_tokens: Vec<u8>,
-    /// Хто перемагає, коли два шаблони ловлять той самий вузол.
-    /// Запити Zed: пізніший шаблон. Запити з крейтів tree-sitter: перший.
+    /// Who wins when two patterns match the same node.
+    /// Zed queries: the later pattern. Queries from tree-sitter crates: the first.
     pub later_pattern_wins: bool,
-    /// Звідки мова: "built-in" або id розширення Zed
+    /// Where the language comes from: "built-in" or a Zed extension id
     pub source: String,
 }
 
@@ -67,7 +67,7 @@ impl LanguageDef {
         self.name.to_lowercase() == name || self.aliases.contains(&name)
     }
 
-    /// Наскільки мова підходить файлу: довжина збігу, 0 — не підходить.
+    /// How well the language matches a file: match length, 0 — no match.
     pub fn match_file(&self, file_name: &str) -> usize {
         self.suffixes
             .iter()

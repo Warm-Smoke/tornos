@@ -1,9 +1,9 @@
-// LSP: мовні сервери з Rust (src-tauri/src/lsp.rs) + клієнт, вбудований у Monaco (monaco.lsp).
+// LSP: language servers from Rust (src-tauri/src/lsp.rs) + the client built into Monaco (monaco.lsp).
 //
-// Клієнт Monaco зроблений для одного сервера на сторінку, тож наш транспорт його «підправляє»:
-//   • initialize: додаємо корінь проєкту (клієнт шле rootUri: null, а rust-analyzer без нього сліпий);
-//   • didOpen/didChange/didClose: серверу йдуть лише файли його мов і лише з диска (не git-диффи);
-//   • URI: клієнт переводить їх у нижній регістр — на Linux це інший файл, повертаємо справжній.
+// The Monaco client is made for one server per page, so our transport "patches" it:
+//   • initialize: adds the project root (the client sends rootUri: null, and rust-analyzer is blind without it);
+//   • didOpen/didChange/didClose: a server only gets files in its languages and only from disk (not git diffs);
+//   • URIs: the client lowercases them — on Linux that's a different file, so we restore the real one.
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "../i18n";
@@ -17,20 +17,20 @@ type Listener = Parameters<Transport["setListener"]>[0];
 export interface ServerInfo {
   id: string;
   name: string;
-  /** id мов Monaco (для серверів з розширень — уже зведені з назв мов Zed, див. resolveLanguages) */
+  /** Monaco language ids (for extension servers already mapped from Zed language names, see resolveLanguages) */
   languages: string[];
-  /** id мови Monaco → languageId для LSP («vue-js» → «vue») */
+  /** Monaco language id → LSP languageId ("vue-js" → "vue") */
   languageIds: Record<string, string>;
   install: string;
-  /** повний шлях, «npm» (поставимо самі) чи «extension»; null — недоступний */
+  /** full path, "npm" (we install it) or "extension"; null — unavailable */
   path: string | null;
-  /** id розширення Zed, якщо сервер з нього */
+  /** Zed extension id, if the server comes from one */
   extension: string | null;
-  /** мови, які серверу додали розширення (vtsls + плагін Vue → «vue.js») */
+  /** languages extensions added to the server (vtsls + the Vue plugin → "vue.js") */
   extraLanguages: string[];
 }
 
-/** Що повертає lsp_start */
+/** What lsp_start returns */
 interface Started {
   id: number;
   initializationOptions: unknown;
@@ -39,22 +39,22 @@ interface Started {
 
 export type ServerStatus = "starting" | "running" | "stopped";
 
-/** Для рядка стану: що з сервером для мови поточного файлу */
+/** For the status bar: what's up with the server for the current file's language */
 export const lspState = reactive({
   servers: [] as ServerInfo[],
   status: {} as Record<string, { status: ServerStatus; message?: string }>,
 });
 
-// ───── перетворення URI ─────
+// ───── URI mapping ─────
 
-/** справжній URI моделі для «здрібнілого» URI від клієнта Monaco */
+/** the model's real URI for a "lowercased" URI from the Monaco client */
 function realUri(uri: string): string {
   const lower = uri.toLowerCase();
   const m = monaco.editor.getModels().find((x) => x.uri.toString(true).toLowerCase() === lower);
   return (m?.uri ?? monaco.Uri.parse(uri)).toString();
 }
 
-/** Пройтися по повідомленню і переписати всі file:// рядки */
+/** Walk a message and rewrite all file:// strings */
 function mapUris(value: unknown, f: (uri: string) => string): unknown {
   if (typeof value === "string") return value.startsWith("file://") ? f(value) : value;
   if (Array.isArray(value)) return value.map((v) => mapUris(v, f));
@@ -66,7 +66,7 @@ function mapUris(value: unknown, f: (uri: string) => string): unknown {
   return value;
 }
 
-// ───── діагностика → маркери ─────
+// ───── diagnostics → markers ─────
 
 interface LspDiagnostic {
   range: { start: { line: number; character: number }; end: { line: number; character: number } };
@@ -96,7 +96,7 @@ function toMarker(d: LspDiagnostic): monaco.editor.IMarkerData {
         : d.codeDescription
           ? { value: String(d.code), target: monaco.Uri.parse(d.codeDescription.href) }
           : String(d.code),
-    // теги LSP і Monaco збігаються: 1 — зайве, 2 — застаріле
+    // LSP and Monaco tags match: 1 — unnecessary, 2 — deprecated
     tags: d.tags?.filter((x) => x === 1 || x === 2),
     startLineNumber: d.range.start.line + 1,
     startColumn: d.range.start.character + 1,
@@ -105,22 +105,22 @@ function toMarker(d: LspDiagnostic): monaco.editor.IMarkerData {
   };
 }
 
-// ───── транспорт ─────
+// ───── transport ─────
 
 class TauriTransport implements Transport {
   private listener: Listener;
   private queue: Message[] = [];
-  /** файли, які цьому серверу не належать (у нижньому регістрі, як їх шле клієнт) */
+  /** files that don't belong to this server (lowercased, as the client sends them) */
   private ignored = new Set<string>();
   /**
-   * Діагностику збираємо самі, а не клієнтом Monaco: він кладе push і pull в одного «власника»
-   * маркерів (і вони затирають одне одного), не відповідає на workspace/diagnostic/refresh
-   * і не шле didSave — а rust-analyzer саме після нього запускає cargo check.
+   * We collect diagnostics ourselves, not through the Monaco client: it puts push and pull under one
+   * marker "owner" (so they overwrite each other), doesn't answer workspace/diagnostic/refresh
+   * and doesn't send didSave — which is exactly what makes rust-analyzer run cargo check.
    */
-  private open = new Map<string, monaco.editor.ITextModel>(); // справжній URI → модель
+  private open = new Map<string, monaco.editor.ITextModel>(); // real URI → model
   private pull = false;
   private pullTimers = new Map<string, number>();
-  /** наші власні запити до сервера (клієнт Monaco про них не знає): id → обробник відповіді */
+  /** our own requests to the server (the Monaco client doesn't know about them): id → response handler */
   private requests = new Map<string, (result: any, error?: { message: string }) => void>();
   private nextRequest = 0;
   private get pushOwner() {
@@ -145,7 +145,7 @@ class TauriTransport implements Transport {
     private started: Started,
   ) {}
 
-  /** Запит від нас (не від клієнта Monaco) */
+  /** A request from us (not from the Monaco client) */
   request<T = any>(method: string, params: unknown): Promise<T> {
     const id = `tornos-${++this.nextRequest}`;
     return new Promise((resolve, reject) => {
@@ -158,7 +158,7 @@ class TauriTransport implements Transport {
     this.raw({ jsonrpc: "2.0", method, params });
   }
 
-  /** Розділ налаштувань за шляхом «a.b.c» (workspace/configuration) */
+  /** A settings section by the path "a.b.c" (workspace/configuration) */
   private configSection(section?: string): unknown {
     let v: unknown = this.started.workspaceConfiguration ?? null;
     if (!section) return v;
@@ -172,7 +172,7 @@ class TauriTransport implements Transport {
     const m = msg as { method?: string; params?: Record<string, any> };
     const p = m.params;
 
-    // після initialized сервер чекає налаштувань (vtsls, наприклад, саме так дізнається про плагін Vue)
+    // after initialized the server waits for settings (that's how vtsls, for example, learns about the Vue plugin)
     if (m.method === "initialized" && this.started.workspaceConfiguration) {
       queueMicrotask(() => this.notify("workspace/didChangeConfiguration", { settings: this.started.workspaceConfiguration }));
     }
@@ -185,8 +185,8 @@ class TauriTransport implements Transport {
       p.workspaceFolders = [{ uri: rootUri, name: this.root.split("/").pop() }];
       p.clientInfo = { name: "Warm Smoke Tornos" };
       if (this.started.initializationOptions != null) p.initializationOptions = this.started.initializationOptions;
-      // configuration: на workspace/configuration відповідаємо ми (configSection). Без цього прапорця
-      // vtsls не питає налаштувань і не бачить плагіна Vue — .vue для нього чужі.
+      // configuration: we answer workspace/configuration (configSection). Without this flag
+      // vtsls doesn't ask for settings and doesn't see the Vue plugin — .vue files are foreign to it.
       p.capabilities = {
         ...p.capabilities,
         workspace: { ...p.capabilities?.workspace, workspaceFolders: true, configuration: true },
@@ -203,7 +203,7 @@ class TauriTransport implements Transport {
           return null;
         }
         this.ignored.delete(key);
-        // мова Monaco → languageId, якого чекає сервер («vue-js» → «vue»)
+        // Monaco language → the languageId the server expects ("vue-js" → "vue")
         const lspId = this.server.languageIds[doc.languageId ?? ""];
         if (lspId) doc.languageId = lspId;
       } else if (this.ignored.has(key)) {
@@ -234,7 +234,7 @@ class TauriTransport implements Transport {
       result?: { capabilities?: { diagnosticProvider?: unknown }; kind?: string; items?: LspDiagnostic[] };
     };
 
-    // відповідь на наш власний запит — клієнт про нього не знає
+    // a response to our own request — the client doesn't know about it
     if (m.id != null && !m.method && this.requests.has(String(m.id))) {
       const done = this.requests.get(String(m.id))!;
       this.requests.delete(String(m.id));
@@ -242,14 +242,14 @@ class TauriTransport implements Transport {
       return null;
     }
 
-    // налаштування: клієнт Monaco на workspace/configuration не відповідає — відповідаємо самі
+    // settings: the Monaco client doesn't answer workspace/configuration — we do
     if (m.method === "workspace/configuration" && m.id != null) {
       const items = (m.params as { items?: { section?: string }[] } | undefined)?.items ?? [];
       this.raw({ jsonrpc: "2.0", id: m.id, result: items.map((i) => this.configSection(i.section)) });
       return null;
     }
 
-    // Vue (і подібні): сервер просить TS-сервер виконати запит tsserver — пересилаємо у vtsls
+    // Vue (and similar): the server asks the TS server to run a tsserver request — forward it to vtsls
     if (m.method === "tsserver/request") {
       const raw = m.params as unknown as unknown[];
       const [reqId, command, args] = (Array.isArray(raw?.[0]) ? raw[0] : raw) as [number, string, unknown];
@@ -259,20 +259,20 @@ class TauriTransport implements Transport {
       return null;
     }
 
-    // відповідь на initialize
+    // the initialize response
     const caps = m.id != null && !m.method ? (m.result?.capabilities as Record<string, unknown> | undefined) : undefined;
     if (caps) {
-      // підсвітку робить tree-sitter (однаково для всіх мов і тем); семантичні токени сервера
-      // перекривали б її, а на .vue сперечалися б два сервери
+      // highlighting is done by tree-sitter (the same for all languages and themes); server semantic tokens
+      // would override it, and on .vue two servers would fight over it
       delete caps.semanticTokensProvider;
-      // pull-діагностику ховаємо від клієнта, робимо самі
+      // hide pull diagnostics from the client, do them ourselves
       if (caps.diagnosticProvider) {
         this.pull = true;
         delete caps.diagnosticProvider;
         for (const uri of this.open.keys()) this.schedulePull(uri, 0);
       }
-      // Клієнт реєструє можливості сервера без documentSelector — тобто для ВСІХ мов: тоді TS-сервер
-      // перехоплює підсвітку й підказки у .vue, .rs… Обмежуємо кожну можливість мовами сервера.
+      // The client registers server capabilities without a documentSelector — i.e. for ALL languages: then the TS server
+      // takes over highlighting and completion in .vue, .rs… Limit every capability to the server's languages.
       for (const [key, value] of Object.entries(caps)) {
         if (!key.endsWith("Provider") || key === "workspaceSymbolProvider" || key === "executeCommandProvider") continue;
         if (!value) continue;
@@ -287,14 +287,14 @@ class TauriTransport implements Transport {
         this.pull = true;
         for (const uri of this.open.keys()) this.schedulePull(uri, 0);
       }
-      // те саме для динамічних реєстрацій без селектора
+      // the same for dynamic registrations without a selector
       for (const r of m.params.registrations as { method: string; registerOptions?: { documentSelector?: unknown } }[]) {
         if (!r.method.startsWith("textDocument/")) continue;
         if (!r.registerOptions?.documentSelector) r.registerOptions = { ...r.registerOptions, documentSelector: this.selector() };
       }
     }
 
-    // сервер просить перезапитати діагностику (rust-analyzer — коли завантажив проєкт або пройшов cargo check)
+    // the server asks to re-pull diagnostics (rust-analyzer — once the project is loaded or cargo check is done)
     if (m.method === "workspace/diagnostic/refresh" && m.id != null) {
       this.raw({ jsonrpc: "2.0", id: m.id, result: null });
       for (const uri of this.open.keys()) this.schedulePull(uri, 0);
@@ -302,13 +302,13 @@ class TauriTransport implements Transport {
     }
 
     if (m.method === "textDocument/publishDiagnostics" && m.params?.uri) {
-      // файли, не відкриті в редакторі, поки пропускаємо: «Проблеми» показують лише відкриті
+      // files not open in the editor are skipped for now: Problems only shows open ones
       const model = this.modelFor(m.params.uri);
       if (model) monaco.editor.setModelMarkers(model, this.pushOwner, (m.params.diagnostics ?? []).map(toMarker));
       return null;
     }
 
-    // клієнт шукає моделі за розкодованим URI
+    // the client looks models up by the decoded URI
     return mapUris(msg, (u) => monaco.Uri.parse(u).toString(true)) as Message;
   }
 
@@ -352,7 +352,7 @@ class TauriTransport implements Transport {
     }
   }
 
-  /** Файл збережено: didSave (rust-analyzer запускає cargo check) і свіжа діагностика. */
+  /** A file was saved: didSave (rust-analyzer runs cargo check) and fresh diagnostics. */
   saved(model: monaco.editor.ITextModel) {
     const uri = model.uri.toString();
     if (!this.open.has(uri)) return;
@@ -360,7 +360,7 @@ class TauriTransport implements Transport {
     this.schedulePull(uri, 0);
   }
 
-  /** Сервер зупинився — його маркери вже неактуальні. */
+  /** The server stopped — its markers are stale now. */
   dispose() {
     for (const uri of [...this.open.keys()]) this.forget(uri);
     for (const done of this.requests.values()) done(undefined, { message: "language server stopped" });
@@ -377,7 +377,7 @@ class TauriTransport implements Transport {
     try {
       await invoke("lsp_send", { id: this.id, message: JSON.stringify(out) });
     } catch {
-      // сервер зупинився — запити просто без відповіді
+      // the server stopped — requests just go unanswered
     }
   }
 
@@ -407,10 +407,10 @@ class TauriTransport implements Transport {
   }
 }
 
-// ───── керування серверами ─────
+// ───── server management ─────
 
 let root: string | null = null;
-/** сервер → id процесу на боці Rust */
+/** server → process id on the Rust side */
 const running = new Map<string, number>();
 const transports = new Map<string, TauriTransport>();
 
@@ -419,17 +419,17 @@ function dropTransport(serverId: string) {
   transports.delete(serverId);
 }
 let builtinTsDisabled = false;
-/** TS-сервер (vtsls): потрібен і для Vue — його сервер просить tsserver про типи (стартує на першому запиті) */
+/** The TS server (vtsls): needed for Vue too — its server asks tsserver about types (starts on the first request) */
 const TS_SERVER = "vtsls";
-/** хто чекає, поки сервер запуститься */
+/** who is waiting for a server to start */
 const waiters = new Map<string, ((t: TauriTransport | null) => void)[]>();
 
-/** Усі сервери для мови: на .vue працюють і сервер Vue, і vtsls */
+/** All servers for a language: on .vue both the Vue server and vtsls work */
 function serversFor(languageId: string) {
   return lspState.servers.filter((s) => s.path && s.languages.includes(languageId));
 }
 
-/** Запустити сервер (якщо ще ні) і дочекатися його транспорту */
+/** Start a server (if not yet) and wait for its transport */
 function whenRunning(serverId: string): Promise<TauriTransport | null> {
   const ready = transports.get(serverId);
   if (ready) return Promise.resolve(ready);
@@ -447,7 +447,7 @@ function wake(serverId: string) {
   list.forEach((w) => w(transports.get(serverId) ?? null));
 }
 
-/** tsserver-запит від сервера Vue → vtsls → тіло відповіді */
+/** a tsserver request from the Vue server → vtsls → the response body */
 async function forwardTsserver(command: string, args: unknown) {
   const ts = await whenRunning(TS_SERVER);
   if (!ts) throw new Error("no TypeScript server");
@@ -496,7 +496,7 @@ async function start(server: ServerInfo) {
   transports.set(server.id, transport);
   early.forEach((raw) => transport!.receive(raw));
 
-  // справжній TS-сервер бачить увесь проєкт; вбудований у Monaco — лише відкриті файли. Двох не треба.
+  // the real TS server sees the whole project; the one built into Monaco only open files. No need for both.
   if (server.id === TS_SERVER && !builtinTsDisabled) {
     builtinTsDisabled = true;
     monaco.typescript.typescriptDefaults.setModeConfiguration({});
@@ -514,7 +514,7 @@ function ensureFor(model: monaco.editor.ITextModel) {
   for (const server of serversFor(model.getLanguageId())) start(server);
 }
 
-/** Відкрили іншу теку: старі сервери зупиняємо, нові стартують, коли відкриються файли. */
+/** Another folder was opened: stop the old servers, new ones start when files open. */
 export function setLspRoot(newRoot: string | null) {
   if (newRoot === root) return;
   root = newRoot;
@@ -535,22 +535,22 @@ export function restartServer(serverId: string) {
   if (server) start(server);
 }
 
-/** Файл збережено на диск — сказати серверам (rust-analyzer після цього проганяє cargo check). */
+/** A file was saved to disk — tell the servers (rust-analyzer runs cargo check after that). */
 export function notifySaved(model: monaco.editor.ITextModel) {
   for (const tr of transports.values()) tr.saved(model);
 }
 
-/** Назва мови Zed («Vue.js», «TypeScript») → id мови Monaco */
+/** Zed language name ("Vue.js", "TypeScript") → Monaco language id */
 function monacoLanguage(zedName: string): string {
   const lower = zedName.toLowerCase();
   const known = monaco.languages
     .getLanguages()
     .find((l) => l.id === lower || l.aliases?.some((a) => a.toLowerCase() === lower));
-  // так само, як syntax.ts реєструє мови з розширень
+  // the same way syntax.ts registers languages from extensions
   return known?.id ?? lower.replace(/[^a-z0-9]+/g, "-");
 }
 
-/** Для серверів з розширень: назви мов Zed → id Monaco, languageIds — за id Monaco */
+/** For extension servers: Zed language names → Monaco ids, languageIds keyed by Monaco id */
 function resolveLanguages(s: ServerInfo): ServerInfo {
   const languageIds: Record<string, string> = {};
   const languages = s.extension
@@ -560,7 +560,7 @@ function resolveLanguages(s: ServerInfo): ServerInfo {
         return id;
       })
     : [...s.languages];
-  // мови від розширень («vue.js» для vtsls): це й назва мови Zed у нижньому регістрі, і languageId
+  // languages from extensions ("vue.js" for vtsls): both the lowercased Zed language name and the languageId
   for (const l of s.extraLanguages ?? []) {
     const id = monacoLanguage(l);
     if (!languages.includes(id)) languages.push(id);
@@ -569,7 +569,7 @@ function resolveLanguages(s: ServerInfo): ServerInfo {
   return { ...s, languages, languageIds };
 }
 
-/** Перечитати список серверів (встановили чи видалили розширення) */
+/** Reread the server list (an extension was installed or removed) */
 export async function reloadServers() {
   try {
     lspState.servers = (await invoke<ServerInfo[]>("lsp_servers")).map(resolveLanguages);
@@ -583,7 +583,7 @@ export async function reloadServers() {
 export async function initLsp(openFile: (path: string, at?: { line: number; col: number }) => void) {
   await reloadServers();
 
-  // встановлення сервера (npm, розширення): показуємо в рядку стану
+  // server installation (npm, extensions): shown in the status bar
   listen<{ server: string; status: string }>("lsp-status", ({ payload }) => {
     if (lspState.status[payload.server]?.status !== "starting") return;
     lspState.status[payload.server] = { status: "starting", message: installMessage(payload.status) };
@@ -594,7 +594,7 @@ export async function initLsp(openFile: (path: string, at?: { line: number; col:
     m.onDidChangeLanguage(() => ensureFor(m));
   });
 
-  // «перейти до визначення» в інший файл: відкриваємо його вкладкою
+  // "go to definition" in another file: open it as a tab
   monaco.editor.registerEditorOpener({
     openCodeEditor(_source, resource, selection) {
       if (resource.scheme !== "file") return false;

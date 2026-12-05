@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Перемикач так/ні. У кіті такого нема — тримаємо тут, у стилі .segmented-thumb.
+// A yes/no switch. The kit doesn't have one — kept here, in the .segmented-thumb style.
 const model = defineModel<boolean>({ required: true });
 defineProps<{ label?: string }>();
 </script>

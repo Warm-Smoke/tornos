@@ -1,6 +1,6 @@
-// Фейковий бекенд Tauri, щоб дивитися інтерфейс у звичайному браузері: `pnpm dev` → /dev/mock.html
-// У збірку програми не потрапляє (vite build бере лише index.html).
-// Віртуальна тека /demo з кількома файлами, git зі змінами, пошук, термінал-луна.
+// Fake Tauri backend to view the UI in a regular browser: `pnpm dev` → /dev/mock.html
+// Not part of the app build (vite build only takes index.html).
+// A virtual /demo folder with a few files, git with changes, search, an echo terminal.
 
 import meta from "../meta.json";
 
@@ -8,10 +8,10 @@ type Args = Record<string, any>;
 
 const ROOT = "/demo/tornos-demo";
 const files: Record<string, string> = {
-  "src/main.rs": 'use std::io;\n\n/// Точка входу\nfn main() {\n    let name = "Tornos";\n    println!("Hello, {name}!");\n}\n',
-  "src/App.vue": '<template>\n  <div class="app">{{ msg }}</div>\n</template>\n\n<script setup lang="ts">\nconst msg: string = "привіт";\n</script>\n',
+  "src/main.rs": 'use std::io;\n\n/// Entry point\nfn main() {\n    let name = "Tornos";\n    println!("Hello, {name}!");\n}\n',
+  "src/App.vue": '<template>\n  <div class="app">{{ msg }}</div>\n</template>\n\n<script setup lang="ts">\nconst msg: string = "hello";\n</script>\n',
   "src/utils/format.ts": "export function format(n: number): string {\n  return n.toFixed(2);\n}\n",
-  "README.md": "# Demo\n\nДемо-проєкт для перегляду інтерфейсу.\n",
+  "README.md": "# Demo\n\nA demo project for previewing the UI.\n",
   "Cargo.toml": '[package]\nname = "demo"\nversion = "0.1.0"\n',
   ".gitignore": "target\n",
   ".vscode/settings.json": "{}\n",
@@ -46,7 +46,7 @@ const enc = new TextEncoder();
 
 const handlers: Record<string, (a: Args) => unknown> = {
   "plugin:dialog|open": () => ROOT,
-  // ask()/confirm() у plugin-dialog 2.9 — це message з кнопками; повертає підпис натиснутої кнопки
+  // ask()/confirm() in plugin-dialog 2.9 are a message with buttons; returns the clicked button's label
   "plugin:dialog|message": (a) => {
     const b = a.buttons;
     const ok = b && typeof b === "object" ? String((Object.values(b)[0] as string[])[0]) : "Yes";
@@ -89,7 +89,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
     { id: "catppuccin", name: "Catppuccin", version: "0.2.27", description: "🦀 Soothing pastel theme for Zed", authors: ["Catppuccin"], repository: "https://github.com/catppuccin/zed", provides: ["themes"], downloadCount: 1250439, publishedAt: "2026-09-18T22:55:39Z" },
   ],
   extension_installed: () => [],
-  extension_readme: () => "# Readme\n\nДемо README.",
+  extension_readme: () => "# Readme\n\nDemo README.",
   themes_list: () => ({ themes: [], errors: [] }),
   git_status: () => ({
     repo: true,
@@ -112,10 +112,10 @@ const handlers: Record<string, (a: Args) => unknown> = {
     { id: "ext:vue:vue-language-server", name: "vue-language-server", languages: ["Vue.js"], languageIds: { "Vue.js": "vue" }, install: "", path: "extension", extension: "vue", extraLanguages: [] },
   ],
   lsp_start: () => {
-    throw "у браузері мовних серверів нема";
+    throw "no language servers in the browser";
   },
   term_spawn: (a) => {
-    setTimeout(() => emit(a.onData, enc.encode("\x1b[38;5;180mtornos\x1b[0m demo shell (луна)\r\n$ ").buffer), 50);
+    setTimeout(() => emit(a.onData, enc.encode("\x1b[38;5;180mtornos\x1b[0m demo shell (echo)\r\n$ ").buffer), 50);
     return 1;
   },
   term_write: () => null,
@@ -135,13 +135,13 @@ const handlers: Record<string, (a: Args) => unknown> = {
     callbacks.delete(id);
   },
   async invoke(cmd: string, args: Args = {}) {
-    // вікно й події Tauri: у браузері нічого не робимо
+    // Tauri window and events: do nothing in the browser
     if (cmd.startsWith("plugin:window|") || cmd.startsWith("plugin:event|")) return cmd.endsWith("is_maximized") ? false : null;
     if (cmd === "plugin:app|version") return meta.version;
     if (cmd === "plugin:app|tauri_version") return "2 (mock)";
     const h = handlers[cmd];
-    if (!h) throw `mock: невідома команда ${cmd}`;
-    // термінал-луна: що набрали, те й повертаємо
+    if (!h) throw `mock: unknown command ${cmd}`;
+    // echo terminal: whatever is typed comes back
     if (cmd === "term_write") emit(termChannel, enc.encode(args.data === "\r" ? "\r\n$ " : args.data).buffer);
     if (cmd === "term_spawn") termChannel = args.onData;
     return h(args);

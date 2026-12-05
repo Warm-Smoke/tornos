@@ -33,7 +33,7 @@ watch(
     readmeState.value = "loading";
     try {
       const md = await readme(repo);
-      if (repo !== ext.value?.repository) return; // поки чекали, відкрили інше
+      if (repo !== ext.value?.repository) return; // something else was opened while waiting
       readmeHtml.value = md ? renderReadme(md, repo) : null;
       readmeState.value = md ? "ok" : "none";
     } catch {
@@ -43,7 +43,7 @@ watch(
   { immediate: true },
 );
 
-// посилання з README відкриваємо в системному браузері, а не у вікні програми
+// links from the README open in the system browser, not in the app window
 function onReadmeClick(e: MouseEvent) {
   const a = (e.target as HTMLElement).closest("a");
   if (!a) return;
@@ -180,7 +180,7 @@ h3 {
   font-size: 0.85rem;
 }
 
-/* README: вміст з GitHub, тому стилі через :deep */
+/* README: content from GitHub, hence styles through :deep */
 .readme {
   max-width: 900px;
   margin-top: 1.5rem;

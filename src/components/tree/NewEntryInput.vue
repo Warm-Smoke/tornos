@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import { useWorkspace } from "../../stores/workspace";
 import { fileIcon, folderIcon } from "../../editor/icons";
 
-// Рядок з полем у дереві: Enter — створити, Esc або клік повз — скасувати
+// A row with a field in the tree: Enter — create, Esc or an outside click — cancel
 const props = defineProps<{ depth: number }>();
 const ws = useWorkspace();
 

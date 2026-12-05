@@ -1,7 +1,7 @@
-// Англійський словник: ключ — український текст з t("…").
-// Новий рядок у UI → додай сюди переклад (без нього англійською покажеться українське).
+// English dictionary: the key is the Ukrainian text from t("…").
+// A new UI string → add its translation here (without it the Ukrainian text shows in English mode).
 export const EN: Record<string, string> = {
-  // ───── загальне ─────
+  // ───── general ─────
   "Налаштування": "Settings",
   "Налаштування зберігаються одразу": "Settings are saved instantly",
   "Закрити": "Close",
@@ -24,7 +24,7 @@ export const EN: Record<string, string> = {
   "команди": "commands",
   "у": "in",
 
-  // ───── бічна панель ─────
+  // ───── sidebar ─────
   "Файли": "Files",
   "Пошук": "Search",
   "Розширення": "Extensions",
@@ -38,7 +38,7 @@ export const EN: Record<string, string> = {
   "назва папки": "folder name",
   "назва файлу (можна a/b/c.ts)": "file name (a/b/c.ts works too)",
 
-  // ───── редактор, вкладки ─────
+  // ───── editor, tabs ─────
   "Відкрий файл у дереві зліва або через Ctrl+P": "Open a file from the tree or with Ctrl+P",
   "«{name}» має незбережені зміни. Закрити без збереження?": "“{name}” has unsaved changes. Close without saving?",
   "(зміни)": "(changes)",
@@ -53,7 +53,7 @@ export const EN: Record<string, string> = {
   "Клік — перезапустити": "Click to restart",
   "сервер завершився": "server exited",
 
-  // ───── палітра ─────
+  // ───── palette ─────
   "Немає відкритого файлу": "No file open",
   "Перейти до рядка {n}": "Go to line {n}",
   "Введи номер рядка (1–{total})": "Type a line number (1–{total})",
@@ -64,7 +64,7 @@ export const EN: Record<string, string> = {
   "Команда": "Command",
   "Номер рядка": "Line number",
 
-  // ───── команди ─────
+  // ───── commands ─────
   "Перейти: До файлу": "Go to File",
   "Перейти: До рядка": "Go to Line",
   "Файл: Відкрити папку": "File: Open Folder",
@@ -98,7 +98,7 @@ export const EN: Record<string, string> = {
   "Редактор: Перемістити рядок вгору": "Editor: Move Line Up",
   "Редактор: Перемістити рядок вниз": "Editor: Move Line Down",
 
-  // ───── пошук ─────
+  // ───── search ─────
   "Пошук по проєкту": "Search in project",
   "Враховувати регістр": "Match Case",
   "Слово цілком": "Whole Word",
@@ -127,7 +127,7 @@ export const EN: Record<string, string> = {
   "Додати в індекс": "Stage",
   "Відкинути зміни в {names}? Це не можна скасувати.": "Discard changes in {names}? This can't be undone.",
 
-  // ───── розширення ─────
+  // ───── extensions ─────
   "Пошук у каталозі Zed": "Search the Zed catalog",
   "Встановлені": "Installed",
   "Каталог": "Catalog",
@@ -156,17 +156,17 @@ export const EN: Record<string, string> = {
   "Не вдалося завантажити README.": "Couldn't load the README.",
   "Розширення «{id}» не знайдено": "Extension “{id}” not found",
 
-  // ───── термінал ─────
+  // ───── terminal ─────
   "Новий термінал": "New Terminal",
   "Не вдалося запустити шел:": "Failed to start the shell:",
 
-  // ───── налаштування: розділи ─────
+  // ───── settings: sections ─────
   "Загальні": "General",
   "Вигляд": "Appearance",
   "Редактор": "Editor",
   "Гарячі клавіші": "Keyboard Shortcuts",
 
-  // загальні
+  // general
   "Мова інтерфейсу": "Display language",
   "Відкривати останню теку": "Reopen last folder",
   "Під час запуску відкрити теку, з якою працював минулого разу": "Open the folder you worked in last time on startup",
@@ -175,7 +175,7 @@ export const EN: Record<string, string> = {
   "Скинути всі налаштування": "Reset all settings",
   "Мова, вигляд, редактор, термінал і гарячі клавіші — як після встановлення": "Language, appearance, editor, terminal and shortcuts — back to defaults",
 
-  // вигляд
+  // appearance
   "Тема інтерфейсу": "Theme",
   "Кольори панелей і редактора. Більше тем — у розширеннях Zed": "Panel and editor colors. More themes in Zed extensions",
   "Більше тем": "More themes",
@@ -193,7 +193,7 @@ export const EN: Record<string, string> = {
   "Анімації": "Animations",
   "Плавна поява панелей, повзунки, переходи": "Panel fade-ins, sliders, transitions",
 
-  // редактор
+  // editor
   "Шрифт": "Font",
   "Назви через кому, як у CSS. Порожньо — шрифт з кіта": "Comma-separated, like CSS. Empty — the kit's font",
   "Розмір шрифту": "Font size",
@@ -234,11 +234,11 @@ export const EN: Record<string, string> = {
   "Через мовний сервер або вбудований форматер. Лише при Ctrl+S, не при автозбереженні":
     "Uses the language server or built-in formatter. Only on Ctrl+S, not on auto save",
 
-  // термінал
+  // terminal
   "Шел": "Shell",
   "Береться зі змінної $SHELL, як у звичайному терміналі": "Taken from $SHELL, like in a regular terminal",
 
-  // гарячі клавіші
+  // keybindings
   "Наведи на рядок: «+» — додати комбінацію, «×» на клавіші — прибрати, «↺» — повернути як було. Акорди (Ctrl+K, потім Ctrl+T) теж можна: натисни дві комбінації поспіль.":
     "Hover a row: “+” adds a shortcut, “×” on a key removes it, “↺” restores the default. Chords (Ctrl+K, then Ctrl+T) work too: press two combinations in a row.",
   "Пошук команди або клавіш": "Search commands or keys",
@@ -248,7 +248,7 @@ export const EN: Record<string, string> = {
   "редактор": "editor",
   "Додати комбінацію": "Add shortcut",
   "Уже зайнято:": "Already used by:",
-  // ───── проблеми ─────
+  // ───── problems ─────
   "Проблеми": "Problems",
   "Вигляд: Проблеми": "View: Problems",
   "Помилки": "Errors",
@@ -260,12 +260,12 @@ export const EN: Record<string, string> = {
     "No problems. Errors and warnings from open files (language servers and built-in checks) show up here.",
   "Нічого не підходить під фільтр": "Nothing matches the filter",
 
-  // ───── вікно ─────
+  // ───── window ─────
   "Згорнути": "Minimize",
   "Розгорнути": "Maximize",
   "Відновити": "Restore",
 
-  // ───── про програму ─────
+  // ───── about ─────
   "Про програму": "About",
   "Програма: Про програму": "App: About",
   "Версія": "Version",
@@ -291,4 +291,7 @@ export const EN: Record<string, string> = {
   "встановлення…": "installing…",
   "перевірка оновлень…": "checking for updates…",
   "працює": "running",
+  "Ліцензії сторонніх компонентів": "Third-party licenses",
+  "Сховати ліцензії": "Hide licenses",
+  "Ліцензія": "License",
 };

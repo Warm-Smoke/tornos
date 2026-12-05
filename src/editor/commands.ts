@@ -1,4 +1,4 @@
-// Усі дії програми в одному місці: палітра (Ctrl+Shift+P), гарячі клавіші й налаштування біндів беруть їх звідси.
+// All app actions in one place: the palette (Ctrl+Shift+P), keybindings and the keybinding settings take them from here.
 import { useWorkspace } from "../stores/workspace";
 import { useUi } from "../stores/ui";
 import { runEditorAction } from "./instance";
@@ -6,16 +6,16 @@ import { t } from "../i18n";
 
 export interface Command {
   id: string;
-  /** українською; показувати через t(title) */
+  /** in Ukrainian (it's the i18n key); display through t(title) */
   title: string;
-  /** клавіші, які Monaco обробляє сам (для довідки в налаштуваннях і палітрі) */
+  /** keys Monaco handles itself (for reference in settings and the palette) */
   native?: string;
   run: () => void;
 }
 
 export const commandLabel = (c: Command) => t(c.title);
 
-/** Викликати тільки всередині компонента (потрібна активна Pinia). */
+/** Call only inside a component (needs an active Pinia). */
 export function useCommands(): Command[] {
   const ws = useWorkspace();
   const ui = useUi();

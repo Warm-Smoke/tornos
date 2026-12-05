@@ -2,7 +2,7 @@
 import { PROVIDES } from "../../stores/extensions";
 import { t } from "../../i18n";
 
-// Що є в розширенні. Те, чого Tornos ще не вміє, — притушене.
+// What an extension provides. What Tornos can't do yet is dimmed.
 defineProps<{ provides: string[]; large?: boolean }>();
 
 const info = (p: string) => PROVIDES[p] ?? { label: p, supported: false };

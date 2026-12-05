@@ -1,5 +1,5 @@
-// Колірні схеми коду: лише кольори токенів, незалежно від теми інтерфейсу.
-// Ключі — легенда токенів з src-tauri/src/syntax/tokens.rs.
+// Code color schemes: token colors only, independent of the UI theme.
+// Keys are the token legend from src-tauri/src/syntax/tokens.rs.
 
 export interface TokenStyle {
   color?: string;
@@ -11,7 +11,7 @@ export interface TokenStyle {
 export interface CodeScheme {
   id: string;
   name: string;
-  /** основний колір тексту в редакторі */
+  /** the main text color in the editor */
   foreground?: string;
   tokens: Record<string, TokenStyle>;
 }

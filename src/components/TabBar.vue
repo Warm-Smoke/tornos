@@ -5,7 +5,7 @@ import { t as tr } from "../i18n";
 
 const ws = useWorkspace();
 
-// повзунок під активною вкладкою, як .segmented-thumb у кіті
+// a thumb under the active tab, like .segmented-thumb in the kit
 const tabEls = ref<Record<string, HTMLElement>>({});
 const thumb = ref({ x: 0, w: 0, visible: false });
 
@@ -149,7 +149,7 @@ function onMiddle(e: MouseEvent, path: string) {
   opacity: 1;
 }
 
-/* незбережений файл: крапка замість хрестика, хрестик при наведенні */
+/* unsaved file: a dot instead of the cross, the cross on hover */
 .dot {
   position: absolute;
   width: 7px;

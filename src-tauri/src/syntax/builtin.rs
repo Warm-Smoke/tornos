@@ -1,5 +1,5 @@
-//! Мови, вшиті в програму. Zed теж не тримає їх у розширеннях (TS, Rust, CSS…),
-//! а розширення на зразок Vue розраховують, що вони вже є.
+//! Languages bundled into the app. Zed doesn't keep them in extensions either (TS, Rust, CSS…),
+//! and extensions like Vue expect them to be there.
 
 use super::language::LanguageDef;
 use tree_sitter::Language;
@@ -9,8 +9,8 @@ pub fn languages() -> Vec<Result<LanguageDef, String>> {
     let jsx_hl = tree_sitter_javascript::JSX_HIGHLIGHT_QUERY;
     let ts_hl = tree_sitter_typescript::HIGHLIGHTS_QUERY;
 
-    // Запити TypeScript доповнюють запити JavaScript (як у самому tree-sitter-typescript):
-    // специфічні для TS шаблони йдуть першими, бо тут перемагає перший шаблон.
+    // TypeScript queries extend the JavaScript ones (as in tree-sitter-typescript itself):
+    // TS-specific patterns go first, because here the first pattern wins.
     let ts = format!("{ts_hl}\n{js_hl}");
     let tsx = format!("{ts_hl}\n{jsx_hl}\n{js_hl}");
     let jsx = format!("{jsx_hl}\n{js_hl}");
@@ -92,7 +92,7 @@ pub fn languages() -> Vec<Result<LanguageDef, String>> {
             tree_sitter_md::HIGHLIGHT_QUERY_BLOCK,
             tree_sitter_md::INJECTION_QUERY_BLOCK,
         ),
-        // рядки всередині Markdown: жирний, курсив, посилання. Файлам не призначається.
+        // inline Markdown: bold, italic, links. Not assigned to files.
         def(
             "markdown_inline",
             &[],

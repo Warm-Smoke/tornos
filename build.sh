@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Збірка Warm Smoke Tornos під Linux і/або Windows (крос-збірка з Linux).
+# Builds Warm Smoke Tornos for Linux and/or Windows (cross-compiled from Linux).
 #
-#   ./build.sh            — спитає, під яку платформу збирати
-#   ./build.sh linux      — лише Linux
-#   ./build.sh windows    — лише Windows (.exe)
-#   ./build.sh all        — обидві
+#   ./build.sh            — asks which platform to build
+#   ./build.sh linux      — Linux only
+#   ./build.sh windows    — Windows only (.exe)
+#   ./build.sh all        — both
 #
-# Готові файли з'являються в release/.
+# The results go to release/.
 
 set -euo pipefail
 
-# ───────────── НАЛАШТУВАННЯ ─────────────
+# ───────────── SETTINGS ─────────────
 NAME="tornos"
 OUT_DIR="release"
 WIN_TARGET="x86_64-pc-windows-msvc"
@@ -18,7 +18,7 @@ WIN_TARGET="x86_64-pc-windows-msvc"
 
 cd "$(dirname "$0")"
 
-# кольори, лише якщо пишемо в термінал
+# colors only when writing to a terminal
 if [[ -t 1 ]]; then
   B=$'\e[1m' DIM=$'\e[2m' RED=$'\e[31m' GRN=$'\e[32m' YEL=$'\e[33m' R=$'\e[0m'
 else
@@ -31,24 +31,24 @@ warn() { printf '%s\n' "${YEL}! $*${R}"; }
 die()  { printf '%s\n' "${RED}✗ $*${R}" >&2; exit 1; }
 
 VERSION=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' meta.json | head -1)
-[[ -n "$VERSION" ]] || die "Не вдалося прочитати версію з meta.json"
+[[ -n "$VERSION" ]] || die "Could not read the version from meta.json"
 
-# ───────────── вибір платформи ─────────────
+# ───────────── platform choice ─────────────
 
-# меню йде в stderr: stdout цієї функції — це відповідь, яку забирає $(choose)
+# the menu goes to stderr: this function's stdout is the answer that $(choose) captures
 choose() {
   {
-    printf '%s\n\n' "${B}Warm Smoke Tornos ${VERSION}${R} — під що збирати?"
-    printf '  %s\n' "1) Linux" "2) Windows (.exe, крос-збірка)" "3) Обидві"
+    printf '%s\n\n' "${B}Warm Smoke Tornos ${VERSION}${R} — what to build?"
+    printf '  %s\n' "1) Linux" "2) Windows (.exe, cross-compiled)" "3) Both"
     printf '\n'
   } >&2
   local answer
-  read -rp "Вибір [1-3, Enter = 3]: " answer
+  read -rp "Choice [1-3, Enter = 3]: " answer
   case "${answer:-3}" in
     1) echo linux ;;
     2) echo windows ;;
     3) echo all ;;
-    *) die "Нема такого варіанту: $answer" ;;
+    *) die "No such option: $answer" ;;
   esac
 }
 
@@ -56,42 +56,42 @@ PLATFORM="${1:-}"
 [[ -n "$PLATFORM" ]] || PLATFORM=$(choose)
 case "$PLATFORM" in
   linux | windows | all) ;;
-  *) die "Невідома платформа «$PLATFORM». Можна: linux, windows, all" ;;
+  *) die "Unknown platform \"$PLATFORM\". Use: linux, windows, all" ;;
 esac
 
-# ───────────── перевірки ─────────────
+# ───────────── checks ─────────────
 
 need() {
-  command -v "$1" >/dev/null 2>&1 || die "Не знайдено «$1». $2"
+  command -v "$1" >/dev/null 2>&1 || die "\"$1\" not found. $2"
 }
 
-need pnpm  "Встановіть Node.js і pnpm."
-need cargo "Встановіть Rust: https://rustup.rs"
-need cmake "Потрібен для tree-sitter/wasmtime (на Arch: sudo pacman -S cmake)."
+need pnpm  "Install Node.js and pnpm."
+need cargo "Install Rust: https://rustup.rs"
+need cmake "Needed for tree-sitter/wasmtime (on Arch: sudo pacman -S cmake)."
 
 if [[ "$PLATFORM" != linux ]]; then
-  need cargo-xwin "Встановіть: cargo install --locked cargo-xwin"
+  need cargo-xwin "Install it: cargo install --locked cargo-xwin"
   for tool in clang lld-link llvm-lib; do
-    need "$tool" "Встановіть clang, lld і llvm (на Arch: sudo pacman -S --needed clang lld llvm)."
+    need "$tool" "Install clang, lld and llvm (on Arch: sudo pacman -S --needed clang lld llvm)."
   done
   if ! rustup target list --installed 2>/dev/null | grep -qx "$WIN_TARGET"; then
-    say "Додаю Rust-ціль $WIN_TARGET"
+    say "Adding Rust target $WIN_TARGET"
     rustup target add "$WIN_TARGET"
   fi
 fi
 
 if [[ ! -d node_modules ]]; then
-  say "Ставлю JS-залежності"
+  say "Installing JS dependencies"
   pnpm install --frozen-lockfile
 fi
 
 mkdir -p "$OUT_DIR"
 BUILT=()
 
-# ───────────── збірка ─────────────
+# ───────────── build ─────────────
 
 build_linux() {
-  say "Linux: збираю реліз"
+  say "Linux: building the release"
   pnpm tauri build
   local out="$OUT_DIR/$NAME-$VERSION-linux-x86_64"
   cp "src-tauri/target/release/$NAME" "$out"
@@ -100,8 +100,8 @@ build_linux() {
 }
 
 build_windows() {
-  say "Windows: крос-збірка через cargo-xwin ${DIM}(перший раз скачає Windows SDK, ~1 ГБ)${R}"
-  # --no-bundle: інсталятор (NSIS/MSI) з Linux не збирається, беремо лише .exe
+  say "Windows: cross-compiling with cargo-xwin ${DIM}(the first run downloads the Windows SDK, ~1 GB)${R}"
+  # --no-bundle: the installer (NSIS/MSI) can't be built on Linux, so just the .exe
   pnpm tauri build --runner cargo-xwin --target "$WIN_TARGET" --no-bundle
   local out="$OUT_DIR/$NAME-$VERSION-windows-x86_64.exe"
   cp "src-tauri/target/$WIN_TARGET/release/$NAME.exe" "$out"
@@ -115,16 +115,16 @@ case "$PLATFORM" in
   all)     build_linux; build_windows ;;
 esac
 
-# ───────────── підсумок ─────────────
+# ───────────── summary ─────────────
 
 printf '\n'
-ok "Готово за $(( (SECONDS - START) / 60 )) хв $(( (SECONDS - START) % 60 )) с:"
+ok "Done in $(( (SECONDS - START) / 60 )) min $(( (SECONDS - START) % 60 )) s:"
 for f in "${BUILT[@]}"; do
   printf '   %s  %s\n' "$(du -h "$f" | cut -f1)" "$f"
 done
 if [[ "$PLATFORM" != windows ]]; then
-  warn "Пакет pacman: src-tauri/target/release/bundle/pacman (makepkg -sif)."
+  warn "pacman package: src-tauri/target/release/bundle/pacman (makepkg -sif)."
 fi
 if [[ "$PLATFORM" != linux ]]; then
-  warn "Windows-версії потрібен WebView2 (на Windows 10/11 він уже є)."
+  warn "The Windows version needs WebView2 (Windows 10/11 already has it)."
 fi

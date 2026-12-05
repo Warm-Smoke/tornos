@@ -1,4 +1,4 @@
-//! Вбудований термінал: справжній PTY (portable-pty) + вивід у фронтенд через канал.
+//! Built-in terminal: a real PTY (portable-pty) + output to the frontend through a channel.
 
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use std::collections::HashMap;
@@ -22,7 +22,7 @@ pub struct Terminals {
 
 impl Drop for Terminals {
     fn drop(&mut self) {
-        // закрили програму — не лишаємо шелів-сиріт
+        // the app was closed — don't leave orphan shells
         if let Ok(mut s) = self.sessions.lock() {
             for (_, mut session) in s.drain() {
                 let _ = session.child.kill();
@@ -31,7 +31,7 @@ impl Drop for Terminals {
     }
 }
 
-/// Шел завершився (exit, Ctrl+D): фронтенд закриває вкладку.
+/// The shell exited (exit, Ctrl+D): the frontend closes the tab.
 #[derive(serde::Serialize, Clone)]
 pub struct Exit {}
 
@@ -48,7 +48,7 @@ pub fn term_spawn(
         .openpty(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 })
         .map_err(|e| e.to_string())?;
 
-    // шел користувача з $SHELL, як у звичайному терміналі
+    // the user's shell from $SHELL, as in a regular terminal
     let mut cmd = CommandBuilder::new_default_prog();
     if let Some(dir) = cwd.filter(|d| std::path::Path::new(d).is_dir()) {
         cmd.cwd(dir);
@@ -64,7 +64,7 @@ pub fn term_spawn(
     let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
     let id = terminals.next.fetch_add(1, Ordering::Relaxed) + 1;
 
-    // читаємо в окремому потоці; xterm.js сам склеює UTF-8, тож шлемо сирі байти
+    // read in a separate thread; xterm.js reassembles UTF-8 itself, so send raw bytes
     std::thread::spawn(move || {
         let mut buf = [0u8; 16 * 1024];
         loop {
@@ -113,30 +113,30 @@ pub fn term_kill(terminals: State<'_, Terminals>, id: u32) {
     }
 }
 
-/// Шел вільний, тобто зараз не запущено vim, cargo run тощо: на передньому плані сам шел.
+/// The shell is idle, i.e. no vim, cargo run etc. is running: the shell itself is in the foreground.
 #[cfg(unix)]
 fn shell_is_idle(s: &Session) -> bool {
     match (s.master.process_group_leader(), s.child.process_id()) {
         (Some(fg), Some(pid)) => fg as u32 == pid,
-        // не вдалося дізнатися — краще нічого не вводити
+        // couldn't tell — better not to type anything
         _ => false,
     }
 }
 
-/// На Windows (ConPTY) групи процесів не дізнатись — нічого не вводимо, термінал і так стартує в теці проєкту
+/// On Windows (ConPTY) the process group can't be queried — type nothing; the terminal starts in the project folder anyway
 #[cfg(not(unix))]
 fn shell_is_idle(_s: &Session) -> bool {
     false
 }
 
-/// `cd` для шелу в одинарних лапках: ' усередині → '\''
+/// `cd` for the shell in single quotes: ' inside → '\''
 fn cd_command(dir: &str) -> String {
     format!(" cd -- '{}'\r", dir.replace('\'', r"'\''"))
 }
 
-/// Відкрили іншу теку: перевести туди терміналі, де шел нічим не зайнятий.
-/// Ctrl+U спершу стирає недонабраний рядок; пробіл на початку — щоб zsh/bash з
-/// HIST_IGNORE_SPACE не пхали команду в історію. Повертає, скільки терміналів перейшло.
+/// Another folder was opened: move idle terminals there.
+/// Ctrl+U first clears a half-typed line; the leading space keeps zsh/bash with
+/// HIST_IGNORE_SPACE from putting the command into history. Returns how many terminals moved.
 #[tauri::command]
 pub fn term_cd(terminals: State<'_, Terminals>, dir: String) -> Result<u32, String> {
     if !std::path::Path::new(&dir).is_dir() {
@@ -159,7 +159,7 @@ pub fn term_cd(terminals: State<'_, Terminals>, dir: String) -> Result<u32, Stri
 mod tests {
     use super::*;
 
-    /// Справжній PTY з bash: вільний шел — так, під час `sleep` — ні.
+    /// A real PTY with bash: an idle shell — yes, during `sleep` — no.
     #[test]
     fn detects_busy_shell() {
         let pair = native_pty_system().openpty(PtySize { rows: 24, cols: 80, pixel_width: 0, pixel_height: 0 }).unwrap();
@@ -177,11 +177,11 @@ mod tests {
         let wait = || std::thread::sleep(std::time::Duration::from_millis(400));
 
         wait();
-        assert!(shell_is_idle(&s), "щойно запущений шел має бути вільним");
+        assert!(shell_is_idle(&s), "a freshly started shell must be idle");
         s.writer.write_all(b"sleep 3\r").unwrap();
         s.writer.flush().unwrap();
         wait();
-        assert!(!shell_is_idle(&s), "під час sleep шел зайнятий");
+        assert!(!shell_is_idle(&s), "the shell is busy during sleep");
         let _ = s.child.kill();
     }
 

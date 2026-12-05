@@ -1,9 +1,9 @@
-// Нечіткий пошук для палітри: літери запиту мають іти в тому ж порядку, не обов'язково поспіль.
-// Бали за збіги поспіль, на початку слова і в назві файлу (а не в шляху).
+// Fuzzy search for the palette: query letters must come in the same order, not necessarily adjacent.
+// Points for consecutive matches, word starts and matches in the file name (not the path).
 
 export interface FuzzyHit {
   score: number;
-  /** індекси збіглих символів, для підсвітки */
+  /** indexes of matched characters, for highlighting */
   indices: number[];
 }
 
@@ -15,7 +15,7 @@ export function fuzzy(query: string, text: string): FuzzyHit | null {
   const t = text.toLowerCase();
   const nameStart = Math.max(text.lastIndexOf("/"), text.lastIndexOf("\\")) + 1;
 
-  // жадібно з кінця: так збіги частіше потрапляють у назву файлу
+  // greedy from the end: this way matches land in the file name more often
   const indices: number[] = new Array(q.length);
   let ti = t.length - 1;
   for (let qi = q.length - 1; qi >= 0; qi--) {
@@ -31,13 +31,13 @@ export function fuzzy(query: string, text: string): FuzzyHit | null {
     if (k > 0 && indices[k - 1] === i - 1) score += 5;
     if (i === 0 || isBoundary(text[i - 1])) score += 8;
     if (i >= nameStart) score += 3;
-    if (text[i] !== t[i] && text[i] === query[k]) score += 1; // збіг регістру
+    if (text[i] !== t[i] && text[i] === query[k]) score += 1; // case match
   }
-  score -= text.length * 0.02; // коротші шляхи трохи вище
+  score -= text.length * 0.02; // shorter paths rank slightly higher
   return { score, indices };
 }
 
-/** Розбити рядок на шматки для підсвітки збігів. */
+/** Split a string into pieces for highlighting matches. */
 export function highlightParts(text: string, indices: number[], offset = 0) {
   const set = new Set(indices.map((i) => i - offset));
   const parts: { text: string; hit: boolean }[] = [];

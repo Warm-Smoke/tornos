@@ -64,7 +64,7 @@ watch([query, () => ({ ...opts }), () => ws.root], () => {
   timer = window.setTimeout(search, 250);
 });
 
-// Ctrl+Shift+F: фокус у поле і виділити те, що там було
+// Ctrl+Shift+F: focus the field and select what was there
 watch(
   () => ui.focusSearch,
   async () => {
@@ -89,7 +89,7 @@ function open(f: FileMatches, m: LineMatch) {
 }
 
 const split = (m: LineMatch) => {
-  // previewStart/len у UTF-16 — так само рахує JS, тож slice точний
+  // previewStart/len are in UTF-16 — the same as JS counts, so slice is exact
   const p = m.preview;
   return [p.slice(0, m.previewStart), p.slice(m.previewStart, m.previewStart + m.len), p.slice(m.previewStart + m.len)];
 };

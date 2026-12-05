@@ -1,4 +1,4 @@
-// Розширення Zed: каталог, встановлені, встановлення й видалення.
+// Zed extensions: catalog, installed ones, install and uninstall.
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
@@ -18,7 +18,7 @@ export interface ExtensionInfo {
   publishedAt: string | null;
 }
 
-/** Що може містити розширення Zed і що з цього Tornos уже вміє. */
+/** What a Zed extension may contain and which of it Tornos already supports. */
 export const PROVIDES: Record<string, { label: string; supported: boolean }> = {
   languages: { label: "Мови", supported: true },
   grammars: { label: "Граматики", supported: true },
@@ -32,7 +32,7 @@ export const PROVIDES: Record<string, { label: string; supported: boolean }> = {
   "agent-servers": { label: "Агенти", supported: false },
 };
 
-/** Фільтри над списком: id для реєстру → підпис. */
+/** Filters above the list: registry id → label. */
 export const FILTERS = [
   { id: "", label: "Усі" },
   { id: "languages", label: "Мови" },
@@ -48,7 +48,7 @@ export const useExtensions = defineStore("extensions", () => {
   const catalog = ref<ExtensionInfo[]>([]);
   const installed = ref<ExtensionInfo[]>([]);
   const loading = ref(false);
-  /** id розширення, з яким зараз щось робимо */
+  /** id of the extension being worked on right now */
   const busy = ref<string | null>(null);
   const error = ref<string | null>(null);
 
@@ -62,7 +62,7 @@ export const useExtensions = defineStore("extensions", () => {
     );
   });
 
-  // відповіді з мережі приходять не по черзі: беремо тільки останню
+  // network responses come out of order: take only the latest
   let searchSeq = 0;
   async function search() {
     const seq = ++searchSeq;
@@ -90,7 +90,7 @@ export const useExtensions = defineStore("extensions", () => {
     error.value = null;
     try {
       applySyntaxInfo(await invoke<SyntaxInfo>(command, { id }));
-      // мовні сервери з розширення з'являються (чи зникають) одразу, без перезапуску
+      // language servers from the extension appear (or disappear) right away, no restart
       reloadServers();
       await Promise.all([loadInstalled(), useThemes().load()]);
     } catch (e) {
@@ -100,7 +100,7 @@ export const useExtensions = defineStore("extensions", () => {
     }
   }
 
-  /** Дані про розширення: з каталогу (там є завантаження), інакше з диска. */
+  /** Extension info: from the catalog (it has download counts), otherwise from disk. */
   function find(id: string) {
     return catalog.value.find((e) => e.id === id) ?? installed.value.find((e) => e.id === id);
   }

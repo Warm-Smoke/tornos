@@ -1,4 +1,4 @@
-// Стан IDE: відкрита папка, вкладки, активний файл.
+// IDE state: open folder, tabs, active file.
 import { defineStore } from "pinia";
 import { computed, markRaw, reactive, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
@@ -20,12 +20,12 @@ export interface FileTab {
   path: string;
   name: string;
   dirty: boolean;
-  /** версія моделі на момент останнього збереження */
+  /** model version at the last save */
   savedVersion: number;
   model: monaco.editor.ITextModel;
 }
 
-/** Сторінка розширення у вкладці, як у VSCode. path = "ext:<id>" */
+/** An extension page in a tab, like VS Code. path = "ext:<id>" */
 export interface ExtensionTab {
   kind: "extension";
   path: string;
@@ -34,20 +34,20 @@ export interface ExtensionTab {
   id: string;
 }
 
-/** Різниця з git: path = "diff:<staged|work>:<абсолютний шлях>" */
+/** A git diff: path = "diff:<staged|work>:<absolute path>" */
 export interface DiffTab {
   kind: "diff";
   path: string;
   name: string;
   dirty: false;
   file: string;
-  /** шлях відносно кореня репозиторію — для `git show` */
+  /** path relative to the repository root — for `git show` */
   rel: string;
   repo: string;
   staged: boolean;
 }
 
-/** Налаштування IDE у вкладці. path = "tornos:settings" */
+/** IDE settings in a tab. path = "tornos:settings" */
 export interface SettingsTab {
   kind: "settings";
   path: string;
@@ -59,7 +59,7 @@ export type SettingsSection = "general" | "appearance" | "editor" | "terminal" |
 
 export type Tab = FileTab | ExtensionTab | DiffTab | SettingsTab;
 
-/** Куди поставити курсор після відкриття файлу (з пошуку, з палітри) */
+/** Where to put the cursor after opening a file (from search, from the palette) */
 export interface RevealAt {
   path: string;
   line: number;
@@ -75,19 +75,19 @@ export const useWorkspace = defineStore("workspace", () => {
   const activePath = ref<string | null>(null);
   const error = ref<string | null>(null);
 
-  /** Виділений рядок у дереві: куди класти нові файли */
+  /** The selected row in the tree: where new files go */
   const selected = ref<Entry | null>(null);
-  /** Поле «нова назва» в дереві: у якій папці і що створюємо */
+  /** The "new name" field in the tree: in which folder and what we create */
   const creating = ref<{ dir: string; isDir: boolean } | null>(null);
-  /** Лічильник змін для кожної папки: дерево перечитує папку, коли він росте */
+  /** A change counter per folder: the tree rereads the folder when it grows */
   const dirVersion = reactive<Record<string, number>>({});
-  /** «Оновити все»: кожна розгорнута папка перечитує себе */
+  /** "Refresh all": every expanded folder rereads itself */
   const treeVersion = ref(0);
-  /** EditorPane забирає це, коли файл стане активним */
+  /** EditorPane takes this once the file becomes active */
   const pendingReveal = ref<RevealAt | null>(null);
-  /** росте після кожного збереження: git оновлює статус */
+  /** grows after every save: git refreshes its status */
   const saveCount = ref(0);
-  /** який розділ показати, коли відкриваємо налаштування */
+  /** which section to show when settings open */
   const settingsSection = ref<SettingsSection>("general");
 
   const rootName = computed(() => (root.value ? baseName(root.value) : null));
@@ -100,7 +100,7 @@ export const useWorkspace = defineStore("workspace", () => {
   async function openFolder() {
     const picked = await open({ directory: true, multiple: false });
     if (typeof picked !== "string") return;
-    // старі вкладки лишаються: їх можна закрити вручну
+    // old tabs stay: they can be closed by hand
     root.value = picked;
   }
 
@@ -114,7 +114,7 @@ export const useWorkspace = defineStore("workspace", () => {
 
   const parentOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")));
 
-  /** Почати створення: у вказаній папці, у виділеній, або в корені. */
+  /** Start creating: in the given folder, the selected one, or the root. */
   function startCreate(isDir: boolean, dir?: string) {
     if (!root.value) return;
     const target = dir ?? (selected.value ? (selected.value.isDir ? selected.value.path : parentOf(selected.value.path)) : root.value);
@@ -127,7 +127,7 @@ export const useWorkspace = defineStore("workspace", () => {
     if (!c || !name.trim()) return;
     try {
       const path = await invoke<string>("create_entry", { dir: c.dir, name, isDir: c.isDir });
-      // "a/b/c.ts" міг створити кілька папок: перечитуємо папку, де почали
+      // "a/b/c.ts" may have created several folders: reread the folder where we started
       refreshDir(c.dir);
       if (!c.isDir) await openFile(path);
       error.value = null;
@@ -145,7 +145,7 @@ export const useWorkspace = defineStore("workspace", () => {
     try {
       const text = await invoke<string>("read_file", { path });
       const uri = monaco.Uri.file(path);
-      // мову Monaco визначає сам за розширенням у uri
+      // Monaco picks the language itself from the extension in the uri
       const model = monaco.editor.getModel(uri) ?? monaco.editor.createModel(text, undefined, uri);
       const tab: FileTab = {
         kind: "file",
@@ -161,7 +161,7 @@ export const useWorkspace = defineStore("workspace", () => {
         const tab = tabs.value.find((x): x is FileTab => x.kind === "file" && x.path === path);
         if (!tab) return;
         tab.dirty = model.getAlternativeVersionId() !== tab.savedVersion;
-        // автозбереження «через секунду після останньої зміни»
+        // autosave "a second after the last change"
         if (tab.dirty && settings.editor.autoSave === "afterDelay") {
           clearTimeout(autoSaveTimer);
           autoSaveTimer = window.setTimeout(() => tab.dirty && save(tab, { auto: true }), 1000);
@@ -199,7 +199,7 @@ export const useWorkspace = defineStore("workspace", () => {
     activePath.value = path;
   }
 
-  /** Файли змінились на диску (git відкинув зміни…): перечитати незмінені вкладки. */
+  /** Files changed on disk (git discarded changes…): reread unmodified tabs. */
   async function reloadFromDisk(paths: string[]) {
     for (const t of tabs.value) {
       if (t.kind !== "file" || t.dirty || !paths.includes(t.path)) continue;
@@ -211,7 +211,7 @@ export const useWorkspace = defineStore("workspace", () => {
           t.dirty = false;
         }
       } catch {
-        // файл видалили — вкладка лишається з тим, що було
+        // the file was deleted — the tab keeps what it had
       }
     }
   }
@@ -228,7 +228,7 @@ export const useWorkspace = defineStore("workspace", () => {
   async function save(tab = activeTab.value, opts: { auto?: boolean } = {}) {
     if (tab?.kind !== "file") return;
     try {
-      // форматування перед збереженням — лише вручну і лише для файлу, відкритого в редакторі
+      // format before saving — only on a manual save and only for the file open in the editor
       const ed = editorRef.value;
       if (!opts.auto && settings.editor.formatOnSave && ed?.getModel() === tab.model) {
         await ed.getAction("editor.action.formatDocument")?.run();
@@ -248,7 +248,7 @@ export const useWorkspace = defineStore("workspace", () => {
     for (const tab of tabs.value) if (tab.kind === "file" && tab.dirty) await save(tab, { auto: true });
   }
 
-  // автозбереження «при зміні фокусу»: перемкнули вкладку або вийшли з вікна
+  // autosave "on focus change": switched tabs or left the window
   watch(activePath, (_now, before) => {
     if (settings.editor.autoSave !== "onFocusChange") return;
     const prev = tabs.value.find((x) => x.path === before);

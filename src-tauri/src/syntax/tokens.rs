@@ -1,7 +1,7 @@
-//! Назви захоплень tree-sitter (`@keyword`, `@function.method`…) → невеликий набір
-//! типів токенів, які розуміє тема Monaco.
+//! tree-sitter capture names (`@keyword`, `@function.method`…) → a small set of
+//! token types the Monaco theme understands.
 
-/// Легенда для Monaco. Індекс у цьому списку + 1 = id токена (0 = без підсвітки).
+/// Legend for Monaco. Index in this list + 1 = token id (0 = no highlighting).
 pub const LEGEND: &[&str] = &[
     "comment",
     "string",
@@ -29,8 +29,8 @@ pub const LEGEND: &[&str] = &[
     "strong",
 ];
 
-/// Префікс захоплення → тип з LEGEND. Перемагає найдовший префікс.
-/// Порожній тип означає «не фарбувати».
+/// Capture prefix → type from LEGEND. The longest prefix wins.
+/// An empty type means "don't paint".
 const RULES: &[(&str, &str)] = &[
     ("comment", "comment"),
     ("string", "string"),
@@ -101,7 +101,7 @@ const RULES: &[(&str, &str)] = &[
     ("nospell", ""),
 ];
 
-/// id токена для назви захоплення, 0 — не фарбувати.
+/// Token id for a capture name, 0 — don't paint.
 pub fn token_id(capture: &str) -> u8 {
     if capture.starts_with('_') {
         return 0;
@@ -119,13 +119,13 @@ pub fn token_id(capture: &str) -> u8 {
     }
 }
 
-/// Перетворює «фарбу» по байтах у формат семантичних токенів Monaco:
-/// по 5 чисел на токен (Δрядок, Δстовпчик, довжина, тип, модифікатори), стовпчики в UTF-16.
+/// Turns per-byte "paint" into Monaco's semantic token format:
+/// 5 numbers per token (Δline, Δcolumn, length, type, modifiers), columns in UTF-16.
 pub fn encode(text: &str, paint: &[u8]) -> Vec<u32> {
     let mut out = Vec::new();
     let (mut line, mut col) = (0u32, 0u32);
     let (mut prev_line, mut prev_start) = (0u32, 0u32);
-    // поточний відрізок: (тип, стовпчик початку)
+    // current run: (type, start column)
     let mut run: Option<(u8, u32)> = None;
 
     let mut flush = |run: &mut Option<(u8, u32)>, line: u32, end_col: u32, out: &mut Vec<u32>| {
@@ -180,7 +180,7 @@ mod tests {
         let text = "aé b\ncc";
         let kw = token_id("keyword");
         let mut paint = vec![0; text.len()];
-        paint[0..3].fill(kw); // "aé" (é = 2 байти)
+        paint[0..3].fill(kw); // "aé" (é = 2 bytes)
         paint[6..8].fill(kw); // "cc"
         let k = kw as u32 - 1;
         assert_eq!(encode(text, &paint), vec![0, 0, 2, k, 0, 1, 0, 2, k, 0]);

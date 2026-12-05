@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Рядок налаштування: назва й пояснення зліва, елемент керування справа.
+// A settings row: name and description on the left, the control on the right.
 defineProps<{ label: string; hint?: string; modified?: boolean }>();
 defineEmits<{ reset: [] }>();
 </script>
@@ -43,7 +43,7 @@ defineEmits<{ reset: [] }>();
   font-weight: 550;
 }
 
-/* змінене відносно замовчування — помітка зліва, як у VSCode */
+/* changed from the default — a mark on the left, like VS Code */
 .modified .label::before {
   content: "";
   width: 3px;

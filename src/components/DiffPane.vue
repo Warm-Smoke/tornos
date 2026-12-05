@@ -5,9 +5,9 @@ import { monaco } from "../editor/monaco";
 import { useWorkspace, type DiffTab } from "../stores/workspace";
 import { settings } from "../settings";
 
-// Різниця «було → стало», як у VSCode:
-//   зміни в робочій теці: індекс (або HEAD) → файл на диску (жива модель, якщо файл відкритий)
-//   зміни в індексі:      HEAD → індекс
+// A "before → after" diff, like VS Code:
+//   working tree changes: index (or HEAD) → file on disk (the live model if the file is open)
+//   index changes:        HEAD → index
 const props = defineProps<{ tab: DiffTab }>();
 const ws = useWorkspace();
 
@@ -17,7 +17,7 @@ let editor: monaco.editor.IStandaloneDiffEditor | null = null;
 const owned: monaco.editor.ITextModel[] = [];
 
 function model(text: string, query: string) {
-  // своя схема, щоб не зіткнутися з моделлю відкритого файлу; шлях лишаємо — за ним підсвітка
+  // our own scheme so it doesn't clash with the open file's model; the path stays — highlighting uses it
   const uri = monaco.Uri.from({ scheme: "git", path: props.tab.file, query });
   monaco.editor.getModel(uri)?.dispose();
   const m = monaco.editor.createModel(text, undefined, uri);
@@ -40,7 +40,7 @@ onMounted(async () => {
     renderOverviewRuler: false,
     originalEditable: false,
   });
-  // підсвітка tree-sitter і в обох половинах різниці
+  // tree-sitter highlighting in both halves of the diff too
   editor.getOriginalEditor().updateOptions({ "semanticHighlighting.enabled": true });
   editor.getModifiedEditor().updateOptions({ "semanticHighlighting.enabled": true });
   try {
@@ -49,12 +49,12 @@ onMounted(async () => {
       editor.setModel({ original: model(head, "HEAD"), modified: model(index, "index") });
       editor.getModifiedEditor().updateOptions({ readOnly: true });
     } else {
-      // в індексі файлу може не бути (новий) — тоді порівнюємо з порожнім
+      // the file may be missing from the index (new) — compare with empty then
       const base = (await show(true)) || (await show(false));
       const open = ws.tabs.find((t) => t.kind === "file" && t.path === props.tab.file);
       let modified: monaco.editor.ITextModel;
       if (open && open.kind === "file") {
-        modified = open.model; // редагування тут = редагування відкритого файлу
+        modified = open.model; // editing here = editing the open file
       } else {
         const text = await invoke<string>("read_file", { path: props.tab.file }).catch(() => "");
         modified = model(text, "work");

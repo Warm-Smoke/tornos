@@ -1,5 +1,5 @@
-// Проблеми (помилки, попередження) з усіх відкритих файлів.
-// Джерело — маркери Monaco: їх ставлять мовні сервери (LSP) і вбудовані перевірки TS/CSS/JSON.
+// Problems (errors, warnings) from all open files.
+// The source is Monaco markers: set by language servers (LSP) and the built-in TS/CSS/JSON checks.
 import { computed, shallowRef } from "vue";
 import { monaco } from "./monaco";
 
@@ -11,7 +11,7 @@ export interface Problem {
   col: number;
   message: string;
   severity: Severity;
-  /** хто знайшов: rust-analyzer, ts… */
+  /** who found it: rust-analyzer, ts… */
   source?: string;
   code?: string;
 }
@@ -32,7 +32,7 @@ export const problemCounts = computed(() => {
 function collect() {
   problems.value = monaco.editor
     .getModelMarkers({})
-    // лише файли з диска: у git-диффах (схема git:) ті самі помилки дублювались би
+    // only files from disk: in git diffs (the git: scheme) the same errors would be duplicated
     .filter((m) => m.resource.scheme === "file")
     .map((m) => ({
       path: m.resource.path,
@@ -46,7 +46,7 @@ function collect() {
     .sort((a, b) => a.path.localeCompare(b.path) || ORDER[a.severity] - ORDER[b.severity] || a.line - b.line || a.col - b.col);
 }
 
-// маркери змінюються пачками при кожному натисканні — збираємо не частіше ніж раз на 150 мс
+// markers change in bursts on every keystroke — collect no more often than every 150 ms
 let timer: number | undefined;
 monaco.editor.onDidChangeMarkers(() => {
   clearTimeout(timer);

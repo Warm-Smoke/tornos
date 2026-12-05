@@ -1,0 +1,16 @@
+## Rust crates
+
+{{#each overview}}
+- {{{name}}} — {{count}} {{#if (eq count 1)}}crate{{else}}crates{{/if}}
+{{/each}}
+
+{{#each licenses}}
+### {{{name}}}
+
+Used by: {{#each used_by}}{{#if @index}}, {{/if}}[{{crate.name}} {{crate.version}}]({{#if crate.repository}}{{crate.repository}}{{else}}https://crates.io/crates/{{crate.name}}{{/if}}){{/each}}
+
+```text
+{{{text}}}
+```
+
+{{/each}}

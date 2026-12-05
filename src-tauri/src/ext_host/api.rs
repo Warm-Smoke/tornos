@@ -1,4 +1,4 @@
-//! Функції, які Tornos дає розширенню (імпорти світу `zed:extension`), і стан одного екземпляра.
+//! Functions Tornos gives to an extension (imports of the `zed:extension` world) and the state of one instance.
 
 use super::{Manifest, StatusFn};
 use crate::node::{self, Node};
@@ -34,7 +34,7 @@ pub struct State {
     manifest: Manifest,
     node: Arc<Node>,
     status: StatusFn,
-    /// корені проєктів, доступні під час поточного виклику; id ресурсу = індекс
+    /// project roots available during the current call; resource id = index
     worktrees: Vec<PathBuf>,
     streams: HashMap<u32, std::collections::VecDeque<Vec<u8>>>,
     next_stream: u32,
@@ -51,7 +51,7 @@ impl State {
         let dir = work.to_string_lossy().into_owned();
         let mut wasi = WasiCtx::builder();
         wasi.inherit_stdout().inherit_stderr().env("PWD", &dir).env("RUST_BACKTRACE", "full");
-        // відносні шляхи («node_modules/…») рахуються від «.», абсолютні — від справжнього шляху теки
+        // relative paths ("node_modules/…") resolve from ".", absolute ones from the folder's real path
         wasi.preopened_dir(&work, ".", FsPerms::ReadWrite).map_err(|e| format!("{e:#}"))?;
         wasi.preopened_dir(&work, &dir, FsPerms::ReadWrite).map_err(|e| format!("{e:#}"))?;
         let wasi = wasi.build();
@@ -82,7 +82,7 @@ impl State {
         self.worktrees.get(r.rep() as usize).map(|p| p.as_path()).ok_or_else(|| "worktree is gone".to_string())
     }
 
-    /// Шлях усередині робочої теки розширення (без виходу через `..` чи абсолютні шляхи)
+    /// A path inside the extension's working folder (no escaping through `..` or absolute paths)
     fn in_work(&self, rel: &str) -> Result<PathBuf, String> {
         let rel = Path::new(rel);
         let rel = rel.strip_prefix(&self.work).unwrap_or(rel);
@@ -96,7 +96,7 @@ impl State {
         self.node.runtime()
     }
 
-    /// Чи дозволено розширенню запускати цю програму (`capabilities` у extension.toml)
+    /// Whether the extension may run this program (`capabilities` in extension.toml)
     fn may_exec(&self, cmd: &Command) -> bool {
         self.manifest.capabilities.iter().any(|c| {
             let get = |k: &str| c.get(k);
@@ -110,7 +110,7 @@ impl State {
     }
 }
 
-/// `*` — будь-який один аргумент, `**` — решта (будь-скільки)
+/// `*` — any single argument, `**` — the rest (any number)
 fn args_match(pattern: &[&str], args: &[String]) -> bool {
     match (pattern.first(), args.first()) {
         (Some(&"**"), _) => true,
@@ -134,11 +134,11 @@ fn http_get(url: &str) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-// ───── функції верхнього рівня світу ─────
+// ───── top-level world functions ─────
 
 impl ExtensionImports for State {
     fn get_settings(&mut self, _path: Option<SettingsLocation>, category: String, _key: Option<String>) -> Result<String, String> {
-        // власних налаштувань серверів у Tornos поки нема — віддаємо порожні, як Zed за замовчуванням
+        // Tornos has no per-server settings yet — return empty ones, like Zed's defaults
         Ok(match category.as_str() {
             "language" => r#"{"tab_size":4}"#,
             "lsp" => r#"{"binary":null,"initialization_options":null,"settings":null}"#,
@@ -186,7 +186,7 @@ impl ExtensionImports for State {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).map_err(|e| format!("{}: {e}", path.display()))
         }
-        // на Windows «виконуваність» — це розширення файлу
+        // on Windows "executable" is a matter of the file extension
         #[cfg(not(unix))]
         path.is_file().then_some(()).ok_or_else(|| format!("{}: not found", path.display()))
     }
@@ -202,7 +202,7 @@ impl ExtensionImports for State {
     }
 }
 
-// ───── ресурси ─────
+// ───── resources ─────
 
 impl HostWorktree for State {
     fn id(&mut self, r: Resource<Worktree>) -> u64 {
@@ -259,7 +259,7 @@ impl HostKeyValueStore for State {
     }
 }
 
-// ───── інтерфейси ─────
+// ───── interfaces ─────
 
 impl common::Host for State {}
 impl lsp::Host for State {}
@@ -344,7 +344,7 @@ impl http_client::Host for State {
     }
 
     fn fetch_stream(&mut self, req: http_client::HttpRequest) -> Result<Resource<http_client::HttpResponseStream>, String> {
-        // віддаємо вже завантажене тіло шматками — розширенню різниці нема
+        // hand out the already downloaded body in chunks — the extension can't tell the difference
         let body = fetch(req)?.body;
         let chunks = body.chunks(64 * 1024).map(|c| c.to_vec()).collect();
         self.next_stream += 1;

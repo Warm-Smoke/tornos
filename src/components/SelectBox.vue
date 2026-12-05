@@ -1,13 +1,13 @@
 <script setup lang="ts" generic="T extends string | number">
-// Випадний список у стилі кіта. Рідний <select> у WebKitGTK відкриває системне (GTK) меню,
-// яке CSS не стилізується, тому список малюємо самі.
-// Клавіатура: ↑/↓ — вибір, Enter/Space — відкрити або підтвердити, Esc — закрити, літера — стрибок до пункту.
+// A dropdown in the kit's style. The native <select> in WebKitGTK opens a system (GTK) menu
+// that CSS can't style, so we draw the list ourselves.
+// Keyboard: ↑/↓ — choose, Enter/Space — open or confirm, Esc — close, a letter — jump to an item.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 export interface SelectOption<V> {
   value: V;
   label: string;
-  /** сірий підпис праворуч (напр. звідки тема) */
+  /** gray hint on the right (e.g. where a theme comes from) */
   detail?: string;
 }
 
@@ -26,7 +26,7 @@ function place() {
   const r = button.value!.getBoundingClientRect();
   const below = window.innerHeight - r.bottom - 12;
   const above = r.top - 12;
-  // вниз, якщо там вистачає місця або там більше місця, ніж зверху
+  // downwards if there is enough room there, or more room than above
   const up = below < 180 && above > below;
   pos.value = {
     left: r.left,
@@ -47,7 +47,7 @@ async function show() {
   window.addEventListener("mousedown", onOutside, true);
   window.addEventListener("resize", hide);
   window.addEventListener("blur", hide);
-  // прокрутили сторінку налаштувань — меню відірвалось би від кнопки
+  // the settings page scrolled — the menu would detach from its button
   window.addEventListener("scroll", onScroll, true);
 }
 
@@ -114,7 +114,7 @@ function onKey(e: KeyboardEvent) {
       }
       return;
     default:
-      // літера — до першого пункту, що з неї починається
+      // a letter — to the first item starting with it
       if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
         const ch = e.key.toLowerCase();
         const from = open.value ? active.value + 1 : 0;
@@ -218,7 +218,7 @@ onBeforeUnmount(hide);
   transform: rotate(180deg);
 }
 
-/* меню телепортоване в body, тож стилі без scoped-обмежень за батьком */
+/* the menu is teleported to body, so the styles have no scoped parent restriction */
 .select-menu {
   position: fixed;
   z-index: 1100;

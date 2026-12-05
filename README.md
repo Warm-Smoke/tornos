@@ -32,3 +32,7 @@ UI only, in a browser with a fake backend: `pnpm dev` → http://localhost:1420/
 Rust tests: `cd src-tauri && cargo test --lib`
 
 How it all works is in [CLAUDE.md](CLAUDE.md). What changed is in [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[Mozilla Public License 2.0](LICENSE). Third-party components keep their own licenses — see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) (also shown in the app: Settings → About).

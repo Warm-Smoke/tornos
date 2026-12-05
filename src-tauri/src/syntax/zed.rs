@@ -1,5 +1,5 @@
-//! Мови з розпакованого розширення Zed: grammars/<grammar>.wasm + languages/<lang>/*.scm.
-//! Встановлення й реєстр — у crate::extensions.
+//! Languages from an unpacked Zed extension: grammars/<grammar>.wasm + languages/<lang>/*.scm.
+//! Install and registry live in crate::extensions.
 
 use super::language::LanguageDef;
 use serde::Deserialize;
@@ -23,12 +23,12 @@ struct LanguageToml {
     code_fence_block_name: Option<String>,
 }
 
-/// Усі мови з однієї розпакованої папки розширення.
+/// All languages from one unpacked extension folder.
 pub fn load_extension(store: &mut WasmStore, dir: &Path) -> Result<Vec<LanguageDef>, String> {
     let manifest = fs::read_to_string(dir.join("extension.toml")).map_err(|e| format!("extension.toml: {e}"))?;
     let manifest: ExtensionToml = toml::from_str(&manifest).map_err(|e| format!("extension.toml: {e}"))?;
 
-    // старі розширення (schema 0) не перелічують мови: шукаємо самі
+    // old extensions (schema 0) don't list their languages: look for them ourselves
     let mut lang_dirs = manifest.languages.clone();
     if lang_dirs.is_empty()
         && let Ok(read) = fs::read_dir(dir.join("languages")) {

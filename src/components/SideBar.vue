@@ -77,7 +77,7 @@ const current = computed(() => views[index.value]);
     <GitPanel v-show="ui.sidebarView === 'git'" />
     <ExtensionsPanel v-if="ui.sidebarView === 'extensions'" />
 
-    <!-- нижній ряд кнопок: налаштування, термінал, палітра команд -->
+    <!-- bottom row of buttons: settings, terminal, command palette -->
     <footer class="bar">
       <button class="bar-btn" :class="{ on: settingsOpen }" :title="withKeys('Налаштування', 'app.settings')" @click="ws.openSettings()">
         <svg viewBox="0 0 16 16"><path d="M6.7 1.8h2.6l.4 1.7 1.3.7 1.6-.6 1.3 2.2-1.3 1.2v1.4l1.3 1.2-1.3 2.2-1.6-.6-1.3.7-.4 1.7H6.7l-.4-1.7-1.3-.7-1.6.6-1.3-2.2 1.3-1.2V7l-1.3-1.2L3.4 3.6l1.6.6 1.3-.7Z M8 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" /></svg>
@@ -111,7 +111,7 @@ const current = computed(() => views[index.value]);
   margin: 0.6rem 0.6rem 0;
 }
 
-/* повзунок шириною в одну кнопку; ширину кнопок вирівнює flex */
+/* a thumb one button wide; flex keeps the buttons equal */
 .thumb {
   width: calc((100% - 8px) / 4);
 }

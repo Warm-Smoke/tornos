@@ -21,8 +21,8 @@ const labelOf = (id: string) => {
   return c ? commandLabel(c) : id;
 };
 
-// ───── запис нової комбінації ─────
-// Перша комбінація; якщо за секунду натиснули ще одну — це акорд (Ctrl+K Ctrl+T).
+// ───── recording a new combination ─────
+// The first combination; if another one is pressed within a second, it's a chord (Ctrl+K Ctrl+T).
 const recordingFor = ref<string | null>(null);
 const recorded = ref<string[]>([]);
 let chordTimer: number | undefined;
@@ -64,7 +64,7 @@ function onRecordKey(e: KeyboardEvent) {
   if (!combo) return;
   clearTimeout(chordTimer);
   recorded.value = recorded.value.length >= 2 ? [combo] : [...recorded.value, combo];
-  // друга частина акорду — одразу зберігаємо; після першої трохи чекаємо
+  // the second part of a chord — save right away; after the first, wait a bit
   if (recorded.value.length === 2) commit();
   else chordTimer = window.setTimeout(commit, 1200);
 }

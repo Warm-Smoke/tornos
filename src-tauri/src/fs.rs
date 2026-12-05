@@ -1,4 +1,4 @@
-//! Робота з файлами для редактора: список папки, читання, запис.
+//! File operations for the editor: listing a folder, reading, writing.
 
 use ignore::WalkBuilder;
 use serde::Serialize;
@@ -12,15 +12,15 @@ pub struct Entry {
     is_dir: bool,
 }
 
-/// Вміст однієї папки (без вкладених), папки спершу.
-/// Пропускає те, що в .gitignore, і саму папку .git.
+/// Contents of one folder (not recursive), folders first.
+/// Skips what's in .gitignore and the .git folder itself.
 #[tauri::command]
 pub async fn read_dir(path: String) -> Result<Vec<Entry>, String> {
     let root = Path::new(&path);
     let mut entries: Vec<Entry> = WalkBuilder::new(root)
         .max_depth(Some(1))
-        .hidden(false) // показувати .env, .vscode тощо
-        .require_git(false) // .gitignore працює й без git init
+        .hidden(false) // show .env, .vscode etc.
+        .require_git(false) // .gitignore works even without git init
         .filter_entry(|e| e.file_name() != ".git")
         .build()
         .filter_map(Result::ok)
@@ -50,8 +50,8 @@ pub async fn write_file(path: String, contents: String) -> Result<(), String> {
     std::fs::write(&path, contents).map_err(|e| format!("{path}: {e}"))
 }
 
-/// Створює файл або папку `name` всередині `dir`. `name` може бути вкладеним шляхом
-/// ("src/utils/a.ts"): проміжні папки створяться. Повертає повний шлях.
+/// Creates a file or folder `name` inside `dir`. `name` may be a nested path
+/// ("src/utils/a.ts"): intermediate folders are created. Returns the full path.
 #[tauri::command]
 pub async fn create_entry(dir: String, name: String, is_dir: bool) -> Result<String, String> {
     use std::path::Component;
@@ -94,13 +94,13 @@ mod tests {
 
         assert!(run("a/b/c.ts", false).unwrap().ends_with("a/b/c.ts"));
         assert!(root.join("a/b/c.ts").is_file());
-        assert!(run("a/b/c.ts", false).is_err(), "існуючий файл не перезаписуємо");
+        assert!(run("a/b/c.ts", false).is_err(), "an existing file is not overwritten");
         assert!(run("new-dir", true).is_ok());
         assert!(root.join("new-dir").is_dir());
         for bad in ["", "../x", "a/../../x", "./x"] {
             assert!(run(bad, false).is_err(), "{bad}");
         }
-        // початковий «/» не робить шлях абсолютним: файл однаково всередині папки
+        // a leading "/" doesn't make the path absolute: the file is still inside the folder
         assert!(run("/etc/x", false).unwrap().starts_with(&dir));
         std::fs::remove_dir_all(root).unwrap();
     }

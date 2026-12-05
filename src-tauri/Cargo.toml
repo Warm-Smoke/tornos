@@ -1,9 +1,10 @@
 [package]
 name = "tornos"
-# версії тут нема: єдине джерело — meta.json у корені (Tauri бере її звідти, див. tauri.conf.json)
+# no version here: the single source is meta.json at the repo root (Tauri reads it, see tauri.conf.json)
 description = "Code editor"
 authors = ["MiraDiv"]
 edition = "2024"
+license = "MPL-2.0"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 

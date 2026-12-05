@@ -1,4 +1,4 @@
-// Git: статус відкритої теки, дії над файлами, позначки для дерева.
+// Git: status of the open folder, file actions, marks for the tree.
 import { defineStore } from "pinia";
 import { plural, t } from "../i18n";
 import { computed, ref, watch } from "vue";
@@ -23,7 +23,7 @@ interface GitStatus {
   files: FileStatus[];
 }
 
-/** Одна буква для дерева й списків, як у VSCode */
+/** One letter for the tree and lists, like VS Code */
 export type Mark = "M" | "A" | "D" | "U" | "R" | "C";
 
 export function markOf(f: FileStatus, staged: boolean): Mark {
@@ -47,7 +47,7 @@ export const useGit = defineStore("git", () => {
   const changes = computed(() => status.value?.files.filter((f) => f.worktree !== " ") ?? []);
   const repoRoot = computed(() => status.value?.root ?? null);
 
-  /** абсолютний шлях → позначка; папки з чимось зміненим всередині → true */
+  /** absolute path → mark; folders with something changed inside → true */
   const decorations = computed(() => {
     const files = new Map<string, Mark>();
     const dirs = new Set<string>();
@@ -115,7 +115,7 @@ export const useGit = defineStore("git", () => {
     }
   }
 
-  // оновлюємо: при зміні теки, після збереження, коли вікно отримує фокус і раз на кілька секунд
+  // refresh: on folder change, after saving, when the window gets focus and every few seconds
   watch(() => ws.root, refresh, { immediate: true });
   watch(() => ws.saveCount, refresh);
   watch(() => ws.treeVersion, refresh);

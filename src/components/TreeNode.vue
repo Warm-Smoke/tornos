@@ -11,7 +11,7 @@ const emit = defineEmits<{ menu: [e: MouseEvent, entry: Entry] }>();
 const ws = useWorkspace();
 const git = useGit();
 
-// позначка git: буква для файлу, крапка-колір для папки зі зміненим усередині
+// git mark: a letter for a file, a colored dot for a folder with changes inside
 const mark = computed(() => git.decorations.files.get(props.entry.path));
 const dirty = computed(() => props.entry.isDir && git.decorations.dirs.has(props.entry.path));
 
@@ -19,7 +19,7 @@ const expanded = ref(false);
 const children = ref<Entry[] | null>(null);
 const visible = computed(() => (settings.files.showHidden ? children.value : children.value?.filter((c) => !c.name.startsWith("."))) ?? []);
 
-// .vscode, .env, .gitignore — притушені, як у VSCode
+// .vscode, .env, .gitignore — dimmed, like VS Code
 const hidden = computed(() => props.entry.name.startsWith("."));
 const icon = computed(() =>
   props.entry.isDir ? folderIcon(props.entry.name, expanded.value) : fileIcon(props.entry.name),
@@ -47,7 +47,7 @@ async function toggle() {
   if (expanded.value && children.value === null) await load();
 }
 
-// хтось створив файл у цій папці: перечитати (і розгорнути, щоб було видно)
+// someone created a file in this folder: reread it (and expand, so it's visible)
 watch(
   () => ws.dirVersion[props.entry.path],
   async () => {
@@ -56,7 +56,7 @@ watch(
   },
 );
 
-// «Оновити» в шапці: перечитати лише розгорнуті папки
+// "Refresh" in the header: reread only expanded folders
 watch(
   () => ws.treeVersion,
   () => {
@@ -64,7 +64,7 @@ watch(
   },
 );
 
-// почали створювати файл тут: розгорнути папку, щоб поле з'явилось на місці
+// started creating a file here: expand the folder so the field appears in place
 watch(creatingHere, async (yes) => {
   if (yes && !expanded.value) {
     expanded.value = true;
@@ -146,7 +146,7 @@ ul {
   box-shadow: var(--thumb-shadow);
 }
 
-/* приховані файли: сірий текст і бліда іконка */
+/* hidden files: gray text and a faded icon */
 .row.hidden {
   color: var(--gray);
 }
@@ -167,7 +167,7 @@ ul {
   transform: rotate(90deg);
 }
 
-/* кольорові іконки трохи приглушені під спокійний стиль кіта */
+/* colored icons are muted a bit to match the kit's calm style */
 .icon {
   flex: 0 0 16px;
   width: 16px;
@@ -175,7 +175,7 @@ ul {
   filter: saturate(0.7);
 }
 
-/* кольори git, як у VSCode: змінений — жовтий, новий — зелений, видалений — червоний */
+/* git colors, like VS Code: modified — yellow, new — green, deleted — red */
 .row[data-git="M"],
 .row[data-git="R"],
 .row[data-git="dir"] {

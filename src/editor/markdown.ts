@@ -1,4 +1,4 @@
-// README розширень: markdown → безпечний HTML з правильними посиланнями на GitHub.
+// Extension READMEs: markdown → safe HTML with correct GitHub links.
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 
@@ -18,7 +18,7 @@ export function renderReadme(markdown: string, repository: string | null) {
   const repo = githubPath(repository);
   if (!repo) return html;
 
-  // відносні картинки й посилання в README вказують на файли репозиторію
+  // relative images and links in a README point to files in the repository
   const doc = new DOMParser().parseFromString(html, "text/html");
   for (const img of doc.querySelectorAll("img")) {
     const src = img.getAttribute("src");

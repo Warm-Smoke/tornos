@@ -11,7 +11,7 @@ import { fileIcon } from "../editor/icons";
 import { editorRef } from "../editor/instance";
 import { useThemes } from "../stores/themes";
 
-// Одне вікно на все, як у VSCode: без префікса — файли, «>» — команди, «:» — рядок.
+// One window for everything, like VS Code: no prefix — files, ">" — commands, ":" — line.
 const ui = useUi();
 const ws = useWorkspace();
 const themes = useThemes();
@@ -93,7 +93,7 @@ const items = computed<Item[]>(() => {
       }));
   }
 
-  // файли: без запиту — відкриті вкладки, потім усе інше
+  // files: with no query — open tabs first, then everything else
   const root = ws.root;
   if (!root) return [{ key: "none", label: tr("Спершу відкрий папку"), run: () => ws.openFolder() }];
   const open = new Set(ws.tabs.filter((t) => t.kind === "file").map((t) => t.path.slice(root.length + 1)));
@@ -123,7 +123,7 @@ watch(selected, async () => {
   listEl.value?.querySelector(".item.sel")?.scrollIntoView({ block: "nearest" });
 });
 
-// у режимі тем показуємо тему одразу при наведенні стрілками, як у VSCode
+// in theme mode, preview the theme as soon as it's selected with the arrows, like VS Code
 const themeBefore = themes.currentId;
 watch(
   () => (mode.value === "themes" ? items.value[selected.value]?.key : null),

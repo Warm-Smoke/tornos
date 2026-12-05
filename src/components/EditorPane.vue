@@ -19,13 +19,13 @@ const ui = useUi();
 const host = ref<HTMLElement>();
 const editor = shallowRef<monaco.editor.IStandaloneCodeEditor>();
 
-// позиція курсора для кожного файлу, щоб повертатися туди ж при перемиканні вкладок
+// cursor position per file, to return to the same place when switching tabs
 const viewStates = new Map<string, monaco.editor.ICodeEditorViewState | null>();
 const cursor = ref({ line: 1, col: 1 });
 
 const kitMono = () => getComputedStyle(document.documentElement).getPropertyValue("--font-mono").trim();
 
-/** Параметри Monaco з налаштувань (Monaco міряє шрифт сам, CSS-змінну не розуміє — беремо значення) */
+/** Monaco options from settings (Monaco measures the font itself and doesn't understand CSS variables — use the value) */
 const editorOptions = computed<monaco.editor.IEditorOptions>(() => {
   const e = settings.editor;
   return {
@@ -46,7 +46,7 @@ const editorOptions = computed<monaco.editor.IEditorOptions>(() => {
   };
 });
 
-// табуляція — властивість файлу (моделі), а не редактора
+// tab size belongs to the file (model), not the editor
 function applyModelOptions() {
   for (const m of monaco.editor.getModels()) {
     m.updateOptions({ tabSize: settings.editor.tabSize, insertSpaces: settings.editor.insertSpaces });
@@ -57,7 +57,7 @@ onMounted(() => {
   const ed = monaco.editor.create(host.value!, {
     model: null,
     theme: MONACO_THEME,
-    // кольори дає tree-sitter через семантичні токени (src/editor/syntax.ts)
+    // colors come from tree-sitter through semantic tokens (src/editor/syntax.ts)
     "semanticHighlighting.enabled": true,
     automaticLayout: true,
     padding: { top: 12, bottom: 12 },
@@ -98,7 +98,7 @@ function show(path: string | null, prev: string | null) {
 
 watch(() => ws.activePath, show);
 
-// стрибок до рядка після відкриття файлу з пошуку чи палітри
+// jump to a line after opening a file from search or the palette
 function applyReveal() {
   const r = ws.pendingReveal;
   const ed = editor.value;
@@ -111,7 +111,7 @@ function applyReveal() {
 }
 watch(() => [ws.activePath, ws.pendingReveal], applyReveal, { flush: "post" });
 
-// мовний сервер для мови поточного файлу
+// language server for the current file's language
 const language = ref<string | null>(null);
 watch(
   () => ws.activeTab,
@@ -120,8 +120,8 @@ watch(
   },
   { immediate: true },
 );
-// Мовні сервери поточного файлу (на .vue їх два: Vue і vtsls).
-// Коли все гаразд — лише крапка, назви й стан у підказці; текст — тільки коли щось не так.
+// Language servers of the current file (two for .vue: Vue and vtsls).
+// When all is well — just a dot, names and state in the tooltip; text only when something is wrong.
 const lsp = computed(() => {
   const lang = language.value;
   if (!lang) return null;
@@ -135,7 +135,7 @@ const lsp = computed(() => {
     if (st?.status === "stopped") return { s, cls: "stopped", text: t("зупинено"), hint: st.message ?? "" };
     return { s, cls: "starting", text: st?.message ?? t("запускається…"), hint: st?.message ?? t("запускається…") };
   });
-  // показуємо найгірший стан; сервер, якого нема, не важливий, якщо інший для цієї мови працює
+  // show the worst state; a missing server doesn't matter if another one for this language works
   const order = ["stopped", "starting", "running", "off"];
   const worst = states.reduce((a, b) => (order.indexOf(b.cls) < order.indexOf(a.cls) ? b : a));
   const stopped = states.filter((x) => x.cls === "stopped").map((x) => x.s.id);
@@ -151,14 +151,14 @@ const lsp = computed(() => {
   };
 });
 
-// «Vue.js» замість «vue-js»: перша назва мови з реєстру Monaco
+// "Vue.js" instead of "vue-js": the first language name from the Monaco registry
 const languageName = computed(() => {
   const id = language.value;
   if (!id) return "";
   return monaco.languages.getLanguages().find((l) => l.id === id)?.aliases?.[0] ?? id;
 });
 
-// підказки на порожньому екрані — з поточних біндів
+// hints on the empty screen — from the current keybindings
 const hints = computed(() => [
   { keys: keysFor("go.file")[0], label: t("файл") },
   { keys: keysFor("palette.commands")[0], label: t("команди") },
@@ -363,7 +363,7 @@ kbd {
   background: var(--hover);
 }
 
-/* кнопка термінала в правому нижньому куті */
+/* terminal button in the bottom right corner */
 .term-btn {
   display: flex;
   flex: 0 0 auto;
