@@ -1,12 +1,20 @@
-//! Мовні сервери (LSP): запуск відомих серверів з PATH і міст stdio ↔ фронтенд.
+//! Мовні сервери (LSP): запуск і міст stdio ↔ фронтенд.
 //! Самі LSP-фічі (підказки, переходи, діагностика) робить клієнт у Monaco.
 //!
-//! Які сервери можна запускати — вирішує лише ця таблиця, а не фронтенд:
-//! з вебв'ю не можна попросити запустити довільну програму.
+//! Звідки беруться сервери:
+//!   • таблиця `SERVERS` — відомі сервери з PATH; ті, що є в npm, за потреби ставимо самі
+//!     в `<дані>/servers/<id>` (як Zed);
+//!   • розширення Zed — `extension.wasm` каже, як поставити й запустити сервер (див. ext_host).
+//!
+//! Фронтенд не може попросити запустити довільну програму — лише сервер за id з цих двох джерел.
 
+use crate::ext_host::ExtensionHost;
+use crate::node::{self, Node};
 use serde::Serialize;
+use serde_json::Value;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -22,6 +30,8 @@ pub struct ServerDef {
     pub languages: &'static [&'static str],
     /// як поставити, якщо нема в PATH
     pub install: &'static str,
+    /// (пакет, bin) — тоді, якщо нема в PATH, ставимо з npm самі
+    pub npm: Option<(&'static str, &'static str)>,
 }
 
 pub const SERVERS: &[ServerDef] = &[
@@ -32,14 +42,17 @@ pub const SERVERS: &[ServerDef] = &[
         args: &[],
         languages: &["rust"],
         install: "rustup component add rust-analyzer",
+        npm: None,
     },
+    // id «vtsls» — як у Zed: розширення (Vue…) додають налаштування саме для нього
     ServerDef {
-        id: "typescript",
-        name: "TypeScript",
-        command: "typescript-language-server",
+        id: "vtsls",
+        name: "TypeScript (vtsls)",
+        command: "vtsls",
         args: &["--stdio"],
         languages: &["typescript", "javascript"],
-        install: "pnpm add -g typescript typescript-language-server",
+        install: "npm i -g @vtsls/language-server",
+        npm: Some(("@vtsls/language-server", "vtsls")),
     },
     ServerDef {
         id: "pyright",
@@ -47,7 +60,8 @@ pub const SERVERS: &[ServerDef] = &[
         command: "pyright-langserver",
         args: &["--stdio"],
         languages: &["python"],
-        install: "pnpm add -g pyright",
+        install: "npm i -g pyright",
+        npm: Some(("pyright", "pyright-langserver")),
     },
     ServerDef {
         id: "bash",
@@ -55,7 +69,8 @@ pub const SERVERS: &[ServerDef] = &[
         command: "bash-language-server",
         args: &["start"],
         languages: &["shell"],
-        install: "pnpm add -g bash-language-server",
+        install: "npm i -g bash-language-server",
+        npm: Some(("bash-language-server", "bash-language-server")),
     },
     ServerDef {
         id: "taplo",
@@ -64,6 +79,7 @@ pub const SERVERS: &[ServerDef] = &[
         args: &["lsp", "stdio"],
         languages: &["toml"],
         install: "cargo install taplo-cli --features lsp",
+        npm: None,
     },
     ServerDef {
         id: "gopls",
@@ -72,6 +88,7 @@ pub const SERVERS: &[ServerDef] = &[
         args: &[],
         languages: &["go"],
         install: "go install golang.org/x/tools/gopls@latest",
+        npm: None,
     },
     ServerDef {
         id: "clangd",
@@ -80,11 +97,12 @@ pub const SERVERS: &[ServerDef] = &[
         args: &[],
         languages: &["c", "cpp"],
         install: "pacman -S clang",
+        npm: None,
     },
 ];
 
 /// Шукаємо програму в PATH самі: без зовнішніх залежностей і без запуску шелу.
-fn which(cmd: &str) -> Option<String> {
+pub(crate) fn which(cmd: &str) -> Option<String> {
     let path = std::env::var_os("PATH")?;
     // cargo і rustup кладуть бінарники в ~/.cargo/bin, а програма з меню може не мати його в PATH
     let extra = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo/bin"));
@@ -96,27 +114,170 @@ fn which(cmd: &str) -> Option<String> {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
-    id: &'static str,
-    name: &'static str,
-    languages: &'static [&'static str],
-    install: &'static str,
-    /// повний шлях, якщо знайдено
+    id: String,
+    name: String,
+    /// для таблиці — id мов Monaco; для розширень — назви мов Zed («Vue.js»), їх зводить фронтенд
+    languages: Vec<String>,
+    /// назва мови → languageId для LSP (з розширень)
+    language_ids: HashMap<String, String>,
+    install: String,
+    /// де взяли: повний шлях, «npm» (поставимо самі) або «extension»; None — недоступний
     path: Option<String>,
+    /// id розширення, якщо сервер з нього
+    extension: Option<String>,
+    /// мови, які серверу додали розширення (vtsls + плагін Vue → «vue.js»); це й назва, і languageId
+    extra_languages: Vec<String>,
+}
+
+/// Теки, з якими працюють сервери
+pub struct ServerDirs {
+    /// `<дані>/servers` — сервери з npm
+    pub servers: PathBuf,
 }
 
 #[tauri::command]
-pub fn lsp_servers() -> Vec<ServerInfo> {
-    SERVERS
+pub async fn lsp_servers(host: State<'_, Arc<ExtensionHost>>, dirs: State<'_, ServerDirs>) -> Result<Vec<ServerInfo>, String> {
+    let (host, dirs) = (host.inner().clone(), dirs.servers.clone());
+    tauri::async_runtime::spawn_blocking(move || list_servers(&host, &dirs)).await.map_err(|e| e.to_string())
+}
+
+fn list_servers(host: &ExtensionHost, servers_dir: &Path) -> Vec<ServerInfo> {
+    let mut out: Vec<ServerInfo> = SERVERS
         .iter()
         .map(|s| ServerInfo {
-            id: s.id,
-            name: s.name,
-            languages: s.languages,
-            install: s.install,
-            path: which(s.command),
+            id: s.id.into(),
+            name: s.name.into(),
+            languages: s.languages.iter().map(|l| l.to_string()).collect(),
+            language_ids: HashMap::new(),
+            install: s.install.into(),
+            path: which(s.command)
+                .or_else(|| s.npm.and_then(|(_, bin)| installed_npm_bin(servers_dir, s.id, bin)))
+                .or_else(|| s.npm.map(|_| "npm".into())),
+            extension: None,
+            extra_languages: if s.id == "vtsls" { ts_plugin_languages(&host.additional_for("vtsls", "").1) } else { vec![] },
         })
-        .collect()
+        .collect();
+    for e in host.servers() {
+        out.push(ServerInfo {
+            id: format!("ext:{}:{}", e.extension, e.server),
+            name: e.name,
+            languages: e.languages,
+            language_ids: e.language_ids,
+            install: e.unsupported.clone().unwrap_or_default(),
+            path: e.unsupported.is_none().then(|| "extension".into()),
+            extension: Some(e.extension),
+            extra_languages: vec![],
+        });
+    }
+    out
+}
+
+/// Мови з плагінів tsserver, які розширення додають у vtsls (`vtsls.tsserver.globalPlugins[].languages`).
+/// Файли цих мов теж треба відкривати у vtsls: типи в .vue рахує саме він, через плагін.
+fn ts_plugin_languages(configs: &[Value]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for c in configs {
+        let plugins = c.pointer("/vtsls/tsserver/globalPlugins").and_then(|p| p.as_array());
+        for p in plugins.into_iter().flatten() {
+            for l in p["languages"].as_array().into_iter().flatten().filter_map(|l| l.as_str()) {
+                if !out.iter().any(|x| x == l) {
+                    out.push(l.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn installed_npm_bin(servers: &Path, id: &str, bin: &str) -> Option<String> {
+    let p = servers.join(id).join("node_modules/.bin").join(bin);
+    p.exists().then(|| p.to_string_lossy().into_owned())
+}
+
+/// Що запускати і з якими налаштуваннями
+struct Launch {
+    program: PathBuf,
+    args: Vec<String>,
+    env: Vec<(String, String)>,
+    init: Option<Value>,
+    config: Option<Value>,
+}
+
+/// Знайти (і за потреби поставити) сервер. Може йти довго: завантаження, npm.
+fn resolve(server: &str, root: &str, host: &ExtensionHost, node: &Node, dirs: &Path, status: &dyn Fn(&str)) -> Result<Launch, String> {
+    let parse = |r: Result<Option<String>, String>| -> Result<Option<Value>, String> {
+        Ok(match r? {
+            Some(json) => Some(serde_json::from_str(&json).map_err(|e| format!("{server}: bad JSON from extension: {e}"))?),
+            None => None,
+        })
+    };
+
+    let (mut launch, target) = if let Some(rest) = server.strip_prefix("ext:") {
+        let (ext, id) = rest.split_once(':').ok_or_else(|| format!("unknown language server: {server}"))?;
+        if !host.servers().iter().any(|s| s.extension == ext && s.server == id && s.unsupported.is_none()) {
+            return Err(format!("unknown language server: {server}"));
+        }
+        let cmd = host.language_server_command(ext, id, root)?;
+        let launch = Launch {
+            program: cmd.command.into(),
+            args: cmd.args,
+            env: cmd.env,
+            init: parse(host.initialization_options(ext, id, root))?,
+            config: parse(host.workspace_configuration(ext, id, root))?,
+        };
+        (launch, id.to_string())
+    } else {
+        let def = SERVERS.iter().find(|s| s.id == server).ok_or(format!("unknown language server: {server}"))?;
+        let (program, mut args) = match (which(def.command), def.npm) {
+            (Some(path), _) => (PathBuf::from(path), vec![]),
+            (None, Some((package, bin))) => {
+                let runtime = node.runtime()?;
+                let prefix = dirs.join(def.id);
+                if runtime.bin_command(&prefix, bin).is_none() {
+                    status("downloading");
+                    let version = node::npm_latest_version(package)?;
+                    runtime.npm_install(&prefix, package, &version)?;
+                }
+                runtime
+                    .bin_command(&prefix, bin)
+                    .ok_or_else(|| format!("{package} has no \"{bin}\" after install"))?
+            }
+            (None, None) => return Err(format!("{} not found. Install it: {}", def.command, def.install)),
+        };
+        args.extend(def.args.iter().map(|a| a.to_string()));
+        let launch = Launch { program, args, env: vec![], init: None, config: None };
+        (launch, def.id.to_string())
+    };
+
+    // що інші розширення додають цьому серверу (Vue → vtsls: плагін @vue/typescript-plugin)
+    let (init, config) = host.additional_for(&target, root);
+    for v in init {
+        merge(launch.init.get_or_insert_with(|| Value::Object(Default::default())), v);
+    }
+    for v in config {
+        merge(launch.config.get_or_insert_with(|| Value::Object(Default::default())), v);
+    }
+    Ok(launch)
+}
+
+/// Злити JSON: об'єкти — рекурсивно, масиви — докупи, решта — перезаписати
+fn merge(into: &mut Value, from: Value) {
+    match (into, from) {
+        (Value::Object(a), Value::Object(b)) => {
+            for (k, v) in b {
+                match a.get_mut(&k) {
+                    Some(old) => merge(old, v),
+                    None => {
+                        a.insert(k, v);
+                    }
+                }
+            }
+        }
+        (Value::Array(a), Value::Array(b)) => a.extend(b),
+        (a, b) => *a = b,
+    }
 }
 
 // ───── протокол: заголовки + JSON ─────
@@ -183,25 +344,58 @@ pub struct Exited {
     stderr: String,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Started {
+    id: u32,
+    /// initializationOptions і налаштування (workspace/configuration) від розширень
+    initialization_options: Option<Value>,
+    workspace_configuration: Option<Value>,
+}
+
+/// Стан встановлення сервера для рядка стану: подія `lsp-status` {server, status}
+#[derive(Serialize, Clone)]
+pub struct InstallStatus {
+    pub server: String,
+    pub status: String,
+}
+
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
-pub fn lsp_start(
+pub async fn lsp_start(
+    app: tauri::AppHandle,
     servers: State<'_, LanguageServers>,
+    host: State<'_, Arc<ExtensionHost>>,
+    node: State<'_, Arc<Node>>,
+    dirs: State<'_, ServerDirs>,
     server: String,
     root: String,
     on_message: Channel<String>,
     on_exit: Channel<Exited>,
-) -> Result<u32, String> {
-    let def = SERVERS.iter().find(|s| s.id == server).ok_or(format!("unknown language server: {server}"))?;
-    let path = which(def.command).ok_or(format!("{} not found. Install it: {}", def.command, def.install))?;
+) -> Result<Started, String> {
+    use tauri::Emitter;
+    let launch = {
+        let (host, node, dirs) = (host.inner().clone(), node.inner().clone(), dirs.servers.clone());
+        let (server, root) = (server.clone(), root.clone());
+        tauri::async_runtime::spawn_blocking(move || {
+            let status = |s: &str| {
+                let _ = app.emit("lsp-status", InstallStatus { server: server.clone(), status: s.into() });
+            };
+            resolve(&server, &root, &host, &node, &dirs, &status)
+        })
+        .await
+        .map_err(|e| e.to_string())??
+    };
 
-    let mut child = Command::new(&path)
-        .args(def.args)
+    let mut child = Command::new(&launch.program)
+        .args(&launch.args)
+        .envs(launch.env.iter().map(|(k, v)| (k, v)))
         .current_dir(&root)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("{}: {e}", def.command))?;
+        .map_err(|e| format!("{}: {e}", launch.program.display()))?;
 
     let stdin = child.stdin.take().ok_or("no stdin")?;
     let stdout = child.stdout.take().ok_or("no stdout")?;
@@ -210,7 +404,7 @@ pub fn lsp_start(
     let tail = Arc::new(Mutex::new(String::new()));
     {
         let tail = tail.clone();
-        let name = def.id;
+        let name = server.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stderr).lines().map_while(Result::ok) {
                 eprintln!("[lsp {name}] {line}");
@@ -238,7 +432,7 @@ pub fn lsp_start(
 
     let id = servers.next.fetch_add(1, Ordering::Relaxed) + 1;
     servers.running.lock().unwrap().insert(id, Running { stdin, child });
-    Ok(id)
+    Ok(Started { id, initialization_options: launch.init, workspace_configuration: launch.config })
 }
 
 #[tauri::command]
@@ -282,6 +476,18 @@ mod tests {
     #[test]
     fn only_known_servers() {
         assert!(SERVERS.iter().all(|s| !s.command.contains('/')));
-        assert!(lsp_servers().iter().any(|s| s.id == "rust-analyzer"));
+    }
+
+    #[test]
+    fn plugin_languages() {
+        let c = serde_json::json!({"vtsls": {"tsserver": {"globalPlugins": [{"languages": ["vue.js"]}, {"languages": ["vue.js", "svelte"]}]}}});
+        assert_eq!(ts_plugin_languages(&[c]), vec!["vue.js", "svelte"]);
+    }
+
+    #[test]
+    fn merges_json() {
+        let mut a = serde_json::json!({"x": {"y": 1, "l": [1]}, "k": 1});
+        merge(&mut a, serde_json::json!({"x": {"z": 2, "l": [2]}, "k": 3}));
+        assert_eq!(a, serde_json::json!({"x": {"y": 1, "z": 2, "l": [1, 2]}, "k": 3}));
     }
 }

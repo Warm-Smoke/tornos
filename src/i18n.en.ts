@@ -292,4 +292,7 @@ export const EN: Record<string, string> = {
   "пошук по проєкту": "project search",
   "іконки файлів": "file icons",
   "шрифт інтерфейсу": "UI font",
+  "встановлення…": "installing…",
+  "перевірка оновлень…": "checking for updates…",
+  "працює": "running",
 };

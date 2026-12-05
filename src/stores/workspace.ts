@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { ask, open } from "@tauri-apps/plugin-dialog";
 import { monaco } from "../editor/monaco";
 import { editorRef } from "../editor/instance";
+import { notifySaved } from "../editor/lsp";
 import { settings } from "../settings";
 import { t } from "../i18n";
 
@@ -235,6 +236,7 @@ export const useWorkspace = defineStore("workspace", () => {
       await invoke("write_file", { path: tab.path, contents: tab.model.getValue() });
       tab.savedVersion = tab.model.getAlternativeVersionId();
       tab.dirty = false;
+      notifySaved(tab.model);
       saveCount.value++;
       error.value = null;
     } catch (e) {

@@ -1,15 +1,17 @@
 mod about;
+mod ext_host;
 mod extensions;
 mod fs;
 mod git;
 mod lsp;
+mod node;
 mod search;
 mod syntax;
 mod terminal;
 mod themes;
 
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -20,9 +22,21 @@ pub fn run() {
         .manage(lsp::LanguageServers::default())
         .setup(|app| {
             // ~/.local/share/org.warmsmoke.tornos/extensions на Linux
-            let extensions = app.path().app_data_dir()?.join("extensions");
-            let syntax = syntax::Syntax::new(extensions)?;
+            let data = app.path().app_data_dir()?;
+            let extensions = data.join("extensions");
+            let syntax = syntax::Syntax::new(extensions.clone())?;
             app.manage(Arc::new(syntax));
+
+            // Node.js для серверів з npm і для розширень Zed
+            let node = Arc::new(node::Node::new(data.join("node")));
+            let handle = app.handle().clone();
+            let status: ext_host::StatusFn = Arc::new(move |server, status| {
+                let _ = handle.emit("lsp-status", lsp::InstallStatus { server: server.into(), status: status.into() });
+            });
+            let host = ext_host::ExtensionHost::new(extensions, &data, node.clone(), status)?;
+            app.manage(Arc::new(host));
+            app.manage(node);
+            app.manage(lsp::ServerDirs { servers: data.join("servers") });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

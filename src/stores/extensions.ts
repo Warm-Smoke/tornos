@@ -3,6 +3,7 @@ import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { applySyntaxInfo, type SyntaxInfo } from "../editor/syntax";
+import { reloadServers } from "../editor/lsp";
 import { useThemes } from "./themes";
 
 export interface ExtensionInfo {
@@ -89,6 +90,8 @@ export const useExtensions = defineStore("extensions", () => {
     error.value = null;
     try {
       applySyntaxInfo(await invoke<SyntaxInfo>(command, { id }));
+      // мовні сервери з розширення з'являються (чи зникають) одразу, без перезапуску
+      reloadServers();
       await Promise.all([loadInstalled(), useThemes().load()]);
     } catch (e) {
       error.value = String(e);

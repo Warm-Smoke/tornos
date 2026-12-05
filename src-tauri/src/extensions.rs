@@ -2,11 +2,12 @@
 //!
 //! Архів розширення (api.zed.dev/extensions/<id>/download):
 //!   extension.toml
-//!   extension.wasm            — код розширення (поки не запускаємо)
+//!   extension.wasm            — код розширення (запускає ext_host: мовні сервери)
 //!   grammars/<grammar>.wasm   — граматика tree-sitter, вже зібрана
 //!   languages/<lang>/…        — config.toml, highlights.scm, injections.scm
 //!   themes/*.json, icon_themes/*.json, snippets/*.json
 
+use crate::ext_host::ExtensionHost;
 use crate::syntax::{Syntax, SyntaxInfo};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -240,8 +241,13 @@ pub fn extension_installed(syntax: State<'_, Arc<Syntax>>) -> Vec<ExtensionInfo>
 }
 
 #[tauri::command]
-pub async fn extension_install(syntax: State<'_, Arc<Syntax>>, id: String) -> Result<SyntaxInfo, String> {
+pub async fn extension_install(
+    syntax: State<'_, Arc<Syntax>>,
+    host: State<'_, Arc<ExtensionHost>>,
+    id: String,
+) -> Result<SyntaxInfo, String> {
     let s = syntax.inner().clone();
+    host.forget(&id);
     blocking(move || {
         install(s.extensions_dir(), &id)?;
         s.reload();
@@ -251,8 +257,13 @@ pub async fn extension_install(syntax: State<'_, Arc<Syntax>>, id: String) -> Re
 }
 
 #[tauri::command]
-pub async fn extension_uninstall(syntax: State<'_, Arc<Syntax>>, id: String) -> Result<SyntaxInfo, String> {
+pub async fn extension_uninstall(
+    syntax: State<'_, Arc<Syntax>>,
+    host: State<'_, Arc<ExtensionHost>>,
+    id: String,
+) -> Result<SyntaxInfo, String> {
     let s = syntax.inner().clone();
+    host.forget(&id);
     blocking(move || {
         uninstall(s.extensions_dir(), &id)?;
         s.reload();

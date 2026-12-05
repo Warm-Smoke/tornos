@@ -105,8 +105,9 @@ const handlers: Record<string, (a: Args) => unknown> = {
   git_show: (a) => (files[a.path] ?? "").replace("Tornos", "World"),
   git_run: () => "",
   lsp_servers: () => [
-    { id: "rust-analyzer", name: "rust-analyzer", languages: ["rust"], install: "rustup component add rust-analyzer", path: "/usr/bin/rust-analyzer" },
-    { id: "typescript", name: "TypeScript", languages: ["typescript", "javascript"], install: "pnpm add -g typescript-language-server", path: null },
+    { id: "rust-analyzer", name: "rust-analyzer", languages: ["rust"], languageIds: {}, install: "rustup component add rust-analyzer", path: "/usr/bin/rust-analyzer", extension: null, extraLanguages: [] },
+    { id: "vtsls", name: "TypeScript (vtsls)", languages: ["typescript", "javascript"], languageIds: {}, install: "npm i -g @vtsls/language-server", path: "npm", extension: null, extraLanguages: [] },
+    { id: "ext:vue:vue-language-server", name: "vue-language-server", languages: ["Vue.js"], languageIds: { "Vue.js": "vue" }, install: "", path: "extension", extension: "vue", extraLanguages: [] },
   ],
   lsp_start: () => {
     throw "у браузері мовних серверів нема";

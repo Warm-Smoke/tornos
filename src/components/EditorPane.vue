@@ -120,21 +120,34 @@ watch(
   },
   { immediate: true },
 );
+// Мовні сервери поточного файлу (на .vue їх два: Vue і vtsls).
+// Коли все гаразд — лише крапка, назви й стан у підказці; текст — тільки коли щось не так.
 const lsp = computed(() => {
   const lang = language.value;
   if (!lang) return null;
-  const server = lspState.servers.find((s) => s.languages.includes(lang));
-  if (!server) return null;
-  if (!server.path) {
-    return { id: server.id, label: `${server.name}: ${t("не встановлено")}`, title: `${t("Встанови:")} ${server.install}`, cls: "off" };
-  }
-  const st = lspState.status[server.id];
-  const label = { starting: t("запускається…"), running: "●", stopped: t("зупинено") }[st?.status ?? "starting"];
+  const servers = lspState.servers.filter((s) => s.languages.includes(lang));
+  if (!servers.length) return null;
+
+  const states = servers.map((s) => {
+    if (!s.path) return { s, cls: "off", text: t("не встановлено"), hint: `${t("Встанови:")} ${s.install}` };
+    const st = lspState.status[s.id];
+    if (st?.status === "running") return { s, cls: "running", text: "", hint: "●" };
+    if (st?.status === "stopped") return { s, cls: "stopped", text: t("зупинено"), hint: st.message ?? "" };
+    return { s, cls: "starting", text: st?.message ?? t("запускається…"), hint: st?.message ?? t("запускається…") };
+  });
+  // показуємо найгірший стан; сервер, якого нема, не важливий, якщо інший для цієї мови працює
+  const order = ["stopped", "starting", "running", "off"];
+  const worst = states.reduce((a, b) => (order.indexOf(b.cls) < order.indexOf(a.cls) ? b : a));
+  const stopped = states.filter((x) => x.cls === "stopped").map((x) => x.s.id);
+
   return {
-    id: server.id,
-    label: `${server.name} ${label}`,
-    title: st?.message ?? (st?.status === "stopped" ? t("Клік — перезапустити") : server.path),
-    cls: st?.status ?? "starting",
+    cls: worst.cls,
+    text: worst.text,
+    stopped,
+    title: [
+      ...states.map((x) => `${x.s.name}: ${x.cls === "running" ? t("працює") : x.text}${x.hint && x.cls !== "running" && x.hint !== x.text ? `\n  ${x.hint}` : ""}`),
+      ...(stopped.length ? [t("Клік — перезапустити")] : []),
+    ].join("\n"),
   };
 });
 
@@ -191,9 +204,10 @@ onBeforeUnmount(() => {
         class="lsp"
         :class="lsp.cls"
         :title="lsp.title"
-        @click="lsp.cls === 'stopped' && restartServer(lsp.id)"
+        @click="lsp.stopped.forEach(restartServer)"
       >
-        {{ lsp.label }}
+        <span class="dot" />
+        <span v-if="lsp.text">{{ lsp.text }}</span>
       </button>
       <button
         class="term-btn"
@@ -299,7 +313,10 @@ kbd {
 }
 
 .lsp {
+  display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
   padding: 0 0.4rem;
   border: none;
   border-radius: 6px;
@@ -310,8 +327,31 @@ kbd {
   cursor: default;
 }
 
+.lsp .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.8;
+}
+
 .lsp.running {
   color: var(--git-added);
+}
+
+.lsp.starting .dot {
+  animation: lsp-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes lsp-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.lsp.off .dot {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
 .lsp.stopped {
