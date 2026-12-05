@@ -1,0 +1,7 @@
+[env]
+# Крос-збірка під Windows (cargo-xwin, lld-link): C-код tree-sitter оголошує функції wasmtime
+# як __declspec(dllimport), а wasmtime лінкується статично. lld-link з LTO лишав їхні комірки
+# імпорту порожніми → .exe падав на старті (ts_wasm_store_new викликав адресу 0).
+# LIBWASM_STATIC вимикає dllimport. TARGET_CFLAGS діє лише при крос-збірці (не на Linux
+# і не при нативній збірці на Windows), а cc-rs додає його до прапорців cargo-xwin.
+TARGET_CFLAGS = "-DLIBWASM_STATIC"

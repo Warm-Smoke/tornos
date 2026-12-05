@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 — 2026-12-05
+
+- Налаштовано крос-компіляцію під Windows з Linux: `./build.sh windows` (cargo-xwin) → `release/tornos-<версія>-windows-x86_64.exe`
+- Збирати на самій Windows через скрипт не планується. Підказка: `pnpm tauri build --no-bundle`
+
 ## 0.1.1 — 2026-12-05
 
 ### Мовні сервери

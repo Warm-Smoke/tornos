@@ -30,8 +30,8 @@ ok()   { printf '%s\n' "${GRN}✓ $*${R}"; }
 warn() { printf '%s\n' "${YEL}! $*${R}"; }
 die()  { printf '%s\n' "${RED}✗ $*${R}" >&2; exit 1; }
 
-VERSION=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' src-tauri/tauri.conf.json | head -1)
-[[ -n "$VERSION" ]] || die "Не вдалося прочитати версію з src-tauri/tauri.conf.json"
+VERSION=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' meta.json | head -1)
+[[ -n "$VERSION" ]] || die "Не вдалося прочитати версію з meta.json"
 
 # ───────────── вибір платформи ─────────────
 

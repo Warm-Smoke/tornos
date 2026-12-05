@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getTauriVersion, getVersion } from "@tauri-apps/api/app";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import pkg from "../../../package.json";
+import meta from "../../../meta.json";
 import { t } from "../../i18n";
 import { writeText } from "../../editor/clipboard";
 import { lspState } from "../../editor/lsp";
@@ -16,7 +17,7 @@ interface AppInfo {
   treeSitterAbi: number;
 }
 
-const version = ref(pkg.version);
+const version = ref(meta.version);
 const tauri = ref("—");
 const info = ref<AppInfo | null>(null);
 const copied = ref(false);

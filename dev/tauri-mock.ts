@@ -2,6 +2,8 @@
 // У збірку програми не потрапляє (vite build бере лише index.html).
 // Віртуальна тека /demo з кількома файлами, git зі змінами, пошук, термінал-луна.
 
+import meta from "../meta.json";
+
 type Args = Record<string, any>;
 
 const ROOT = "/demo/tornos-demo";
@@ -135,7 +137,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
   async invoke(cmd: string, args: Args = {}) {
     // вікно й події Tauri: у браузері нічого не робимо
     if (cmd.startsWith("plugin:window|") || cmd.startsWith("plugin:event|")) return cmd.endsWith("is_maximized") ? false : null;
-    if (cmd === "plugin:app|version") return "0.1.0";
+    if (cmd === "plugin:app|version") return meta.version;
     if (cmd === "plugin:app|tauri_version") return "2 (mock)";
     const h = handlers[cmd];
     if (!h) throw `mock: невідома команда ${cmd}`;

@@ -25,7 +25,7 @@ pnpm tauri dev      # run
 ./build.sh          # release for Linux and/or Windows (.exe) → release/
 ```
 
-Without an argument `./build.sh` asks which platform to build; `./build.sh linux`, `windows` or `all` skips the question. The Windows build is a cross-compile via `cargo-xwin` (needs `clang`, `lld`, `llvm`).
+Without an argument `./build.sh` asks which platform to build; `./build.sh linux`, `windows` or `all` skips the question. The Windows build is a cross-compile via `cargo-xwin` (needs `clang`, `lld`, `llvm`). On Windows itself there is no script: `pnpm tauri build --no-bundle`.
 
 UI only, in a browser with a fake backend: `pnpm dev` → http://localhost:1420/dev/mock.html
 

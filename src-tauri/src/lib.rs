@@ -73,3 +73,15 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
+
+#[cfg(test)]
+mod tests {
+    /// Версія програми (Tauri) береться з ../meta.json і оновлюється разом із ним
+    #[test]
+    fn version_from_meta_json() {
+        let meta: serde_json::Value = serde_json::from_str(include_str!("../../meta.json")).unwrap();
+        let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+        assert_eq!(context.config().version.as_deref(), meta["version"].as_str());
+        assert_eq!(env!("TORNOS_VERSION"), meta["version"].as_str().unwrap());
+    }
+}
