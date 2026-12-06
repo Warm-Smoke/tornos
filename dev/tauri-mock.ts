@@ -105,6 +105,7 @@ const handlers: Record<string, (a: Args) => unknown> = {
     ],
   }),
   git_show: (a) => (files[a.path] ?? "").replace("Tornos", "World"),
+  git_base: (a) => (a.path === "README.md" || !(a.path in files) ? null : files[a.path].replace("Tornos", "World").replace(/\n[^\n]*\n/, "\nremoved line\n")),
   git_run: () => "",
   lsp_servers: () => [
     { id: "rust-analyzer", name: "rust-analyzer", languages: ["rust"], languageIds: {}, install: "rustup component add rust-analyzer", path: "/usr/bin/rust-analyzer", extension: null, extraLanguages: [] },

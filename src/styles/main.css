@@ -34,3 +34,28 @@
 :root[data-appearance="light"] {
   color-scheme: light;
 }
+
+/* Git change marks next to the line numbers (editor/gitGutter.ts) */
+.monaco-editor .git-gutter {
+  margin-left: 3px;
+}
+.monaco-editor .git-gutter-added {
+  border-left: 3px solid var(--git-added);
+}
+.monaco-editor .git-gutter-modified {
+  border-left: 3px solid var(--git-modified);
+}
+/* removed lines: a small triangle between two lines */
+.monaco-editor .git-gutter-deleted::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid var(--git-deleted);
+}
+.monaco-editor .git-gutter-deleted.top::after {
+  top: -4px;
+  bottom: auto;
+}

@@ -63,6 +63,7 @@ pub fn run() {
             terminal::term_cd,
             git::git_status,
             git::git_show,
+            git::git_base,
             git::git_run,
             git::git_delete_untracked,
             lsp::lsp_servers,

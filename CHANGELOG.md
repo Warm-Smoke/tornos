@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.3 — 2026-12-06
+
+### Editor
+- Minimap is on by default (Settings → Editor → Minimap)
+- Git change marks, like in VS Code: added, modified and deleted lines compared with the index — next to the line numbers, in the minimap and in the scrollbar. They update as you type and disappear once the file is staged
+
+### Language servers
+- A language server runs only while at least one file of its languages is open: 3 s after the last one is closed it stops and frees its memory (rust-analyzer alone can take several GB), and starts again with the next file
+
+### Build
+- `./build.sh linux` puts everything into `release/`: the binary, `.deb`, `.rpm` and, if `makepkg` is installed, a ready `.pkg.tar.zst`
+- No more AppImage: Linux bundles are deb, rpm and pacman
+- The clangd install hint no longer assumes Arch
+
 ## 0.1.2 — 2026-12-05
 
 - Cross-compilation for Windows from Linux: `./build.sh windows` (cargo-xwin) → `release/tornos-<version>-windows-x86_64.exe`

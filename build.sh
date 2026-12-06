@@ -25,10 +25,10 @@ else
   B="" DIM="" RED="" GRN="" YEL="" R=""
 fi
 
-say()  { printf '%s\n' "${B}▸ $*${R}"; }
-ok()   { printf '%s\n' "${GRN}✓ $*${R}"; }
-warn() { printf '%s\n' "${YEL}! $*${R}"; }
-die()  { printf '%s\n' "${RED}✗ $*${R}" >&2; exit 1; }
+say()  { printf '\n%s\n' "${B}▸ $*${R}"; }
+ok()   { printf '\n%s\n' "${GRN}✓ $*${R}"; }
+warn() { printf '\n%s\n' "${YEL}! $*${R}"; }
+die()  { printf '\n%s\n' "${RED}✗ $*${R}" >&2; exit 1; }
 
 VERSION=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' meta.json | head -1)
 [[ -n "$VERSION" ]] || die "Could not read the version from meta.json"
@@ -97,6 +97,27 @@ build_linux() {
   cp "src-tauri/target/release/$NAME" "$out"
   chmod +x "$out"
   BUILT+=("$out")
+
+  # packages next to the binaries
+  local bundle="src-tauri/target/release/bundle" f
+  for f in "$bundle"/deb/*.deb "$bundle"/rpm/*.rpm; do
+    [[ -e "$f" ]] || continue
+    cp "$f" "$OUT_DIR/"
+    BUILT+=("$OUT_DIR/$(basename "$f")")
+  done
+
+  # for pacman Tauri gives only PKGBUILD + .SRCINFO + .tar.gz; the package itself comes from makepkg
+  if command -v makepkg >/dev/null 2>&1; then
+    say "Linux: building the pacman package"
+    (cd "$bundle/pacman" && makepkg -sf)
+    for f in "$bundle"/pacman/*.pkg.tar.zst; do
+      [[ -e "$f" ]] || continue
+      cp "$f" "$OUT_DIR/"
+      BUILT+=("$OUT_DIR/$(basename "$f")")
+    done
+  else
+    warn "makepkg not found — no pacman package (PKGBUILD: $bundle/pacman/)"
+  fi
 }
 
 build_windows() {
@@ -122,9 +143,6 @@ ok "Done in $(( (SECONDS - START) / 60 )) min $(( (SECONDS - START) % 60 )) s:"
 for f in "${BUILT[@]}"; do
   printf '   %s  %s\n' "$(du -h "$f" | cut -f1)" "$f"
 done
-if [[ "$PLATFORM" != windows ]]; then
-  warn "Linux packages (deb, rpm, AppImage, pacman): src-tauri/target/release/bundle/"
-fi
 if [[ "$PLATFORM" != linux ]]; then
   warn "The Windows version needs WebView2 (Windows 10/11 already has it)."
 fi

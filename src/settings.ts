@@ -30,7 +30,7 @@ export const DEFAULTS = {
     tabSize: 4,
     insertSpaces: true,
     wordWrap: false,
-    minimap: false,
+    minimap: true,
     lineNumbers: "on" as "on" | "relative" | "off",
     renderWhitespace: "none" as "none" | "boundary" | "all",
     cursorStyle: "line" as "line" | "block" | "underline",

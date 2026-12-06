@@ -119,6 +119,7 @@ class TauriTransport implements Transport {
    */
   private open = new Map<string, monaco.editor.ITextModel>(); // real URI → model
   private pull = false;
+  private closed = false;
   private pullTimers = new Map<string, number>();
   /** our own requests to the server (the Monaco client doesn't know about them): id → response handler */
   private requests = new Map<string, (result: any, error?: { message: string }) => void>();
@@ -362,6 +363,7 @@ class TauriTransport implements Transport {
 
   /** The server stopped — its markers are stale now. */
   dispose() {
+    this.closed = true;
     for (const uri of [...this.open.keys()]) this.forget(uri);
     for (const done of this.requests.values()) done(undefined, { message: "language server stopped" });
     this.requests.clear();
@@ -372,6 +374,15 @@ class TauriTransport implements Transport {
   }
 
   async send(msg: Message) {
+    // the server was stopped, but the Monaco client can't be disposed and keeps asking:
+    // answer at once, so its providers don't wait forever
+    const req = msg as { id?: number | string; method?: string };
+    if (this.closed) {
+      if (req.id != null && req.method) {
+        this.listener?.({ jsonrpc: "2.0", id: req.id, error: { code: -32800, message: "language server stopped" } } as Message);
+      }
+      return;
+    }
     const out = this.outgoing(msg);
     if (!out) return;
     try {
@@ -506,12 +517,40 @@ async function start(server: ServerInfo) {
   new monaco.lsp.MonacoLspClient(transport);
   lspState.status[server.id] = { status: "running" };
   wake(server.id);
+  scheduleIdleStop();
 
 }
 
 function ensureFor(model: monaco.editor.ITextModel) {
   if (model.uri.scheme !== "file") return;
   for (const server of serversFor(model.getLanguageId())) start(server);
+}
+
+/** How long a server lives after the last file of its languages is closed (reopening right away doesn't restart it) */
+const IDLE_STOP_MS = 3000;
+let idleTimer: number | undefined;
+
+function scheduleIdleStop() {
+  clearTimeout(idleTimer);
+  idleTimer = window.setTimeout(stopIdle, IDLE_STOP_MS);
+}
+
+/** A server runs only while at least one file of its languages is open; otherwise it is stopped to free memory. */
+function stopIdle() {
+  const open = new Set(
+    monaco.editor
+      .getModels()
+      .filter((m) => m.uri.scheme === "file" && !m.isDisposed())
+      .map((m) => m.getLanguageId()),
+  );
+  for (const [serverId, id] of [...running]) {
+    const server = lspState.servers.find((s) => s.id === serverId);
+    if (server && server.languages.some((l) => open.has(l))) continue;
+    invoke("lsp_stop", { id }).catch(() => {});
+    running.delete(serverId);
+    dropTransport(serverId);
+    delete lspState.status[serverId];
+  }
 }
 
 /** Another folder was opened: stop the old servers, new ones start when files open. */
@@ -591,8 +630,12 @@ export async function initLsp(openFile: (path: string, at?: { line: number; col:
 
   monaco.editor.onDidCreateModel((m) => {
     ensureFor(m);
-    m.onDidChangeLanguage(() => ensureFor(m));
+    m.onDidChangeLanguage(() => {
+      ensureFor(m);
+      scheduleIdleStop();
+    });
   });
+  monaco.editor.onWillDisposeModel(scheduleIdleStop);
 
   // "go to definition" in another file: open it as a tab
   monaco.editor.registerEditorOpener({

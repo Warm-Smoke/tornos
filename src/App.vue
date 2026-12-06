@@ -4,6 +4,7 @@ import { useUi, SIDEBAR, PANEL } from "./stores/ui";
 import { useThemes } from "./stores/themes";
 import { useWorkspace } from "./stores/workspace";
 import { initLsp, setLspRoot } from "./editor/lsp";
+import { initGitGutter } from "./editor/gitGutter";
 import { useGit } from "./stores/git";
 import { useCommands } from "./editor/commands";
 import { match, recordingKeys } from "./editor/keybindings";
@@ -127,6 +128,7 @@ watch(
 onMounted(async () => {
   window.addEventListener("keydown", onKey, true);
   themes.load();
+  initGitGutter();
   await initLsp((path, at) => ws.openFile(path, at));
   watch(() => ws.root, setLspRoot, { immediate: true });
 });

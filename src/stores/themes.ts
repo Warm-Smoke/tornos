@@ -93,6 +93,12 @@ function monacoTheme(t: Theme): monaco.editor.IStandaloneThemeData {
   const colors = editorColors(t);
   if (scheme?.foreground) colors["editor.foreground"] = scheme.foreground;
 
+  // git change marks in the minimap and scrollbar (editor/gitGutter.ts): the same colors as the --git-* CSS variables
+  const css = getComputedStyle(document.documentElement);
+  for (const kind of ["added", "modified", "deleted"]) {
+    colors[`tornosGit.${kind}`] = css.getPropertyValue(`--git-${kind}`).trim() || undefined;
+  }
+
   // custom editor background: both the editor and the margins around it
   const bg = settings.appearance.editorBackground;
   if (bg) {
@@ -183,9 +189,10 @@ export const useThemes = defineStore("themes", () => {
 
   function render() {
     const t = shown.value;
+    // CSS first: the Monaco theme reads the --git-* colors from it
+    applyCss(t);
     monaco.editor.defineTheme(MONACO_THEME, monacoTheme(t));
     monaco.editor.setTheme(MONACO_THEME);
-    applyCss(t);
   }
 
   function apply(id: string) {

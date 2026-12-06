@@ -118,6 +118,15 @@ pub async fn git_show(root: String, path: String, staged: bool) -> Result<String
     .map_err(|e| e.to_string())?
 }
 
+/// The file as it is in the index — what the editor compares against for change marks.
+/// None if git doesn't track the file (untracked, ignored).
+#[tauri::command]
+pub async fn git_base(root: String, path: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || git_ok(&root, &["show", &format!(":{path}")]).ok())
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// stage / unstage / discard / commit / pull / push / init — everything that changes the repository.
 #[tauri::command]
 pub async fn git_run(root: String, action: String, paths: Vec<String>, message: Option<String>) -> Result<String, String> {
